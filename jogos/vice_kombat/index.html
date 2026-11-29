@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Vice Kombat — Arcade 3D</title>
+    <meta name="description" content="Combate 3D estilo Dragon Ball e Mortal Kombat para 1 jogador, 2 jogadores e Multiplayer Online 1v1!">
+
+    <!-- Fontes Arcade -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #060913;
+            color: #f8fafc;
+            font-family: 'Outfit', sans-serif;
+            touch-action: manipulation;
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .arcade-font {
+            font-family: 'Chakra Petch', sans-serif;
+        }
+        #game-canvas-container {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            overflow: hidden;
+        }
+        #game-canvas-container canvas {
+            display: block;
+            width: 100% !important;
+            height: 100% !important;
+        }
+
+        /* HUD glow animations */
+        @keyframes kiMaxGlow {
+            0%, 100% { box-shadow: 0 0 10px rgba(250, 204, 21, 0.7), inset 0 0 6px rgba(255, 255, 255, 0.5); }
+            50% { box-shadow: 0 0 22px rgba(250, 204, 21, 1), inset 0 0 12px rgba(255, 255, 255, 0.9); }
+        }
+        .ki-full-glow {
+            animation: kiMaxGlow 0.9s ease-in-out infinite;
+        }
+
+        @keyframes superPulse {
+            0%, 100% { transform: scale(1); box-shadow: 0 0 18px rgba(250, 204, 21, 0.75); }
+            50% { transform: scale(1.06); box-shadow: 0 0 32px rgba(249, 115, 22, 1); }
+        }
+        .super-btn-pulse {
+            animation: superPulse 0.75s ease-in-out infinite;
+        }
+
+        @keyframes bannerPop {
+            0% { transform: scale(0.55); opacity: 0; }
+            60% { transform: scale(1.08); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .banner-pop {
+            animation: bannerPop 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        /* Virtual joystick & diamond touch controls */
+        .touch-zone {
+            touch-action: none;
+            -webkit-touch-callout: none;
+        }
+        .diamond-grid {
+            position: relative;
+            width: 158px;
+            height: 158px;
+        }
+        .diamond-btn {
+            position: absolute;
+            width: 58px;
+            height: 58px;
+            border-radius: 9999px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            line-height: 1;
+            border: 2px solid rgba(255, 255, 255, 0.45);
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+            transition: transform 0.06s ease, filter 0.06s ease;
+            touch-action: none;
+        }
+        .diamond-btn.pressed {
+            transform: scale(0.91);
+            filter: brightness(1.25);
+        }
+        .diamond-btn.charging-ring {
+            box-shadow: 0 0 0 5px rgba(34, 211, 238, 0.75), 0 0 24px rgba(34, 211, 238, 1);
+        }
+        #touch-ki    { top: 0; left: 50px; background: radial-gradient(circle at 35% 30%, #22d3ee, #0891b2); }
+        #touch-punch { top: 50px; left: 0; background: radial-gradient(circle at 35% 30%, #fbbf24, #d97706); }
+        #touch-kick  { top: 50px; right: 0; background: radial-gradient(circle at 35% 30%, #fb7185, #e11d48); }
+        #touch-guard { bottom: 0; left: 50px; background: radial-gradient(circle at 35% 30%, #34d399, #059669); }
+
+        /* Compact adjustments for short landscape mobile screens (e.g. 844x390) */
+        @media (max-height: 460px) {
+            .hud-top-wrap { padding-top: 4px !important; padding-bottom: 2px !important; }
+            .hud-hp-bar { height: 14px !important; }
+            .hud-ki-bar { height: 9px !important; }
+            .hud-timer-box { min-width: 48px !important; padding: 2px 6px !important; font-size: 1.15rem !important; }
+            .touch-bottom-wrap { padding-bottom: 6px !important; }
+            .diamond-grid { transform: scale(0.88); transform-origin: bottom right; }
+            #touch-left-wrap { transform: scale(0.88); transform-origin: bottom left; }
+        }
+
+        /* Custom subtle scrollbars for modals on small viewports */
+        .vk-scroll::-webkit-scrollbar { width: 6px; }
+        .vk-scroll::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.4); }
+        .vk-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 9999px; }
+    </style>
+</head>
+<body>
+
+    <!-- 3D Arena Canvas -->
+    <div id="game-canvas-container" aria-label="Arena 3D Vice Kombat"></div>
+
+    <!-- =================================================================== -->
+    <!-- 1. MENU PRINCIPAL                                                   -->
+    <!-- =================================================================== -->
+    <section id="screen-menu" class="fixed inset-0 z-20 flex flex-col justify-between p-4 sm:p-6 bg-gradient-to-b from-slate-950/75 via-slate-950/25 to-slate-950/85">
+        <!-- Barra superior -->
+        <header class="flex items-center justify-between gap-2 max-w-5xl w-full mx-auto">
+            <div class="flex items-center gap-2">
+                <a href="../../index.html" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900/85 hover:bg-slate-800 border border-white/15 text-xs sm:text-sm font-bold text-slate-100 shadow-lg backdrop-blur-md transition active:scale-95">
+                    <span>🏠</span><span>Catálogo</span>
+                </a>
+                <div class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs sm:text-sm font-extrabold shadow-lg backdrop-blur-md">
+                    <span>🏆</span>
+                    <span>Vitórias: <span id="menu-total-wins">0</span></span>
+                </div>
+            </div>
+            <button id="btn-menu-mute" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900/85 hover:bg-slate-800 border border-white/15 text-xs sm:text-sm font-bold text-slate-100 shadow-lg backdrop-blur-md transition active:scale-95">
+                🔊 Som
+            </button>
+        </header>
+
+        <!-- Título e Botões Centrais -->
+        <div class="flex-1 flex flex-col items-center justify-center max-w-3xl w-full mx-auto text-center my-2">
+            <div class="mb-4 sm:mb-6">
+                <span class="inline-block px-3 py-1 rounded-full text-[11px] sm:text-xs font-bold uppercase tracking-widest bg-orange-500/20 text-orange-300 border border-orange-400/40 mb-2 backdrop-blur-sm">
+                    Combate 3D • 6 Guerreiros • Online 1v1
+                </span>
+                <h1 class="arcade-font text-4xl sm:text-6xl font-bold uppercase tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-orange-400 to-rose-500 drop-shadow-[0_4px_18px_rgba(249,115,22,0.55)]">
+                    VICE KOMBAT
+                </h1>
+                <p class="text-xs sm:text-sm text-slate-200/90 mt-1 drop-shadow">
+                    Carrega a tua aura a 100%, transforma-te e lança Super Poderes épicos!
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-2xl">
+                <button id="btn-mode-online" type="button" class="group px-5 py-3.5 sm:py-4 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-extrabold text-sm sm:text-base shadow-xl shadow-cyan-500/25 border border-cyan-300/40 transition active:scale-[0.98] flex items-center justify-center gap-2.5">
+                    <span class="text-xl">🌐</span>
+                    <span>Multiplayer Online (PC / Telemóvel)</span>
+                </button>
+                <button id="btn-mode-tower" type="button" class="group px-5 py-3.5 sm:py-4 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 font-extrabold text-sm sm:text-base shadow-xl shadow-orange-500/25 border border-amber-200/50 transition active:scale-[0.98] flex items-center justify-center gap-2.5">
+                    <span class="text-xl">🏆</span>
+                    <span>Torre de Campeões (1 Jogador)</span>
+                </button>
+                <button id="btn-mode-cpu" type="button" class="group px-5 py-3.5 sm:py-4 rounded-2xl bg-slate-900/90 hover:bg-slate-800/95 text-white font-bold text-sm sm:text-base shadow-xl border border-white/20 hover:border-amber-400/50 backdrop-blur-md transition active:scale-[0.98] flex items-center justify-center gap-2.5">
+                    <span class="text-xl">🤖</span>
+                    <span>Luta Rápida vs. CPU</span>
+                </button>
+                <button id="btn-mode-local2p" type="button" class="group px-5 py-3.5 sm:py-4 rounded-2xl bg-slate-900/90 hover:bg-slate-800/95 text-white font-bold text-sm sm:text-base shadow-xl border border-white/20 hover:border-rose-400/50 backdrop-blur-md transition active:scale-[0.98] flex items-center justify-center gap-2.5">
+                    <span class="text-xl">👥</span>
+                    <span>2 Jogadores (Mesmo PC)</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Rodapé curto -->
+        <footer class="text-center text-[11px] sm:text-xs text-slate-400">
+            Zero chat livre • 100% seguro • Funciona em Computador, Tablet e Telemóvel
+        </footer>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- 2. LOBBY ONLINE (ARENAS ABERTAS + SALA PRIVADA COM TECLADO NUMÉRICO)-->
+    <!-- =================================================================== -->
+    <section id="screen-online-lobby" class="hidden fixed inset-0 z-20 flex flex-col p-3 sm:p-6 bg-slate-950/90 backdrop-blur-lg overflow-y-auto vk-scroll">
+        <div class="max-w-5xl w-full mx-auto flex flex-col gap-4 my-auto">
+            <div class="flex items-center justify-between gap-2">
+                <button id="btn-lobby-back" type="button" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-xs sm:text-sm font-bold text-white transition active:scale-95">
+                    ← Menu Principal
+                </button>
+                <h2 class="arcade-font text-xl sm:text-3xl font-bold uppercase tracking-wider text-cyan-300">
+                    🌐 Arena Online 1v1
+                </h2>
+                <div class="w-24 hidden sm:block"></div>
+            </div>
+
+            <!-- Caixa de estado / erro / sala à espera -->
+            <div id="lobby-status-box" class="hidden rounded-2xl border border-cyan-400/40 bg-slate-900/95 p-4 text-center shadow-xl">
+                <p id="lobby-status-text" class="text-sm sm:text-base font-bold text-cyan-200"></p>
+                <div id="lobby-code-panel" class="hidden mt-3 flex flex-col items-center gap-2">
+                    <span class="text-xs uppercase tracking-widest text-slate-400">Código da Tua Sala Privada</span>
+                    <div id="lobby-host-code" class="arcade-font text-4xl sm:text-5xl font-bold tracking-[0.28em] text-amber-300 bg-slate-950 px-6 py-2 rounded-2xl border border-amber-400/40">
+                        0000
+                    </div>
+                    <button id="btn-copy-code" type="button" class="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs sm:text-sm transition active:scale-95">
+                        📋 Copiar Código
+                    </button>
+                </div>
+                <div class="mt-3 flex justify-center gap-2">
+                    <button id="btn-lobby-cancel" type="button" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs sm:text-sm transition active:scale-95">
+                        ✕ Cancelar
+                    </button>
+                </div>
+            </div>
+
+            <!-- Painéis Principais -->
+            <div id="lobby-panels" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- Modo 1: Arenas Abertas (1 Clique) -->
+                <div class="rounded-3xl border border-white/15 bg-slate-900/80 p-4 sm:p-5 flex flex-col gap-3">
+                    <div>
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-cyan-300">Modo Rápido • 1 Clique</span>
+                        <h3 class="arcade-font text-lg sm:text-xl font-bold text-white">Arenas Abertas</h3>
+                        <p class="text-xs text-slate-300 mt-0.5">Toca numa sala: tu e o teu amigo ligam-se automaticamente na mesma sala!</p>
+                    </div>
+                    <div id="open-rooms-grid" class="grid grid-cols-2 gap-2.5 flex-1">
+                        <button type="button" data-room="kame" class="open-room-btn p-3.5 rounded-2xl bg-gradient-to-br from-blue-600 to-cyan-700 hover:from-blue-500 hover:to-cyan-600 border border-cyan-300/30 text-left shadow-lg transition active:scale-95">
+                            <div class="text-2xl mb-1">🔵</div>
+                            <div class="arcade-font font-bold text-sm sm:text-base text-white">Sala Kame</div>
+                            <div class="text-[11px] text-cyan-100/90">Entrar com 1 clique</div>
+                        </button>
+                        <button type="button" data-room="meteoro" class="open-room-btn p-3.5 rounded-2xl bg-gradient-to-br from-red-600 to-orange-700 hover:from-red-500 hover:to-orange-600 border border-orange-300/30 text-left shadow-lg transition active:scale-95">
+                            <div class="text-2xl mb-1">🔴</div>
+                            <div class="arcade-font font-bold text-sm sm:text-base text-white">Sala Meteoro</div>
+                            <div class="text-[11px] text-orange-100/90">Entrar com 1 clique</div>
+                        </button>
+                        <button type="button" data-room="relampago" class="open-room-btn p-3.5 rounded-2xl bg-gradient-to-br from-amber-500 to-yellow-600 hover:from-amber-400 hover:to-yellow-500 border border-yellow-200/40 text-left shadow-lg transition active:scale-95">
+                            <div class="text-2xl mb-1">⚡</div>
+                            <div class="arcade-font font-bold text-sm sm:text-base text-slate-950">Sala Relâmpago</div>
+                            <div class="text-[11px] text-slate-900/90">Entrar com 1 clique</div>
+                        </button>
+                        <button type="button" data-room="galaxia" class="open-room-btn p-3.5 rounded-2xl bg-gradient-to-br from-purple-600 to-indigo-700 hover:from-purple-500 hover:to-indigo-600 border border-purple-300/30 text-left shadow-lg transition active:scale-95">
+                            <div class="text-2xl mb-1">🟣</div>
+                            <div class="arcade-font font-bold text-sm sm:text-base text-white">Sala Galáxia</div>
+                            <div class="text-[11px] text-purple-100/90">Entrar com 1 clique</div>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Modo 2: Sala Privada (4 Números) -->
+                <div class="rounded-3xl border border-white/15 bg-slate-900/80 p-4 sm:p-5 flex flex-col gap-3">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-amber-300">Com um Amigo • 4 Dígitos</span>
+                            <h3 class="arcade-font text-lg sm:text-xl font-bold text-white">Sala Privada</h3>
+                        </div>
+                        <button id="btn-create-private" type="button" class="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs sm:text-sm shadow-lg transition active:scale-95 shrink-0">
+                            🔐 Criar Sala
+                        </button>
+                    </div>
+
+                    <!-- Visor dos 4 dígitos -->
+                    <div class="flex items-center justify-center gap-2.5 my-1" aria-label="Código de 4 dígitos">
+                        <div class="priv-digit w-11 h-12 rounded-xl bg-slate-950 border-2 border-white/20 flex items-center justify-center arcade-font text-2xl font-bold text-amber-300">-</div>
+                        <div class="priv-digit w-11 h-12 rounded-xl bg-slate-950 border-2 border-white/20 flex items-center justify-center arcade-font text-2xl font-bold text-amber-300">-</div>
+                        <div class="priv-digit w-11 h-12 rounded-xl bg-slate-950 border-2 border-white/20 flex items-center justify-center arcade-font text-2xl font-bold text-amber-300">-</div>
+                        <div class="priv-digit w-11 h-12 rounded-xl bg-slate-950 border-2 border-white/20 flex items-center justify-center arcade-font text-2xl font-bold text-amber-300">-</div>
+                    </div>
+
+                    <!-- Teclado Numérico Integrado -->
+                    <div id="priv-keypad" class="grid grid-cols-3 gap-2">
+                        <button type="button" data-key="1" class="kp-btn py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 arcade-font text-lg font-bold text-white active:scale-95">1</button>
+                        <button type="button" data-key="2" class="kp-btn py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 arcade-font text-lg font-bold text-white active:scale-95">2</button>
+                        <button type="button" data-key="3" class="kp-btn py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 arcade-font text-lg font-bold text-white active:scale-95">3</button>
+                        <button type="button" data-key="4" class="kp-btn py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 arcade-font text-lg font-bold text-white active:scale-95">4</button>
+                        <button type="button" data-key="5" class="kp-btn py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 arcade-font text-lg font-bold text-white active:scale-95">5</button>
+                        <button type="button" data-key="6" class="kp-btn py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 arcade-font text-lg font-bold text-white active:scale-95">6</button>
+                        <button type="button" data-key="7" class="kp-btn py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 arcade-font text-lg font-bold text-white active:scale-95">7</button>
+                        <button type="button" data-key="8" class="kp-btn py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 arcade-font text-lg font-bold text-white active:scale-95">8</button>
+                        <button type="button" data-key="9" class="kp-btn py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 arcade-font text-lg font-bold text-white active:scale-95">9</button>
+                        <button type="button" data-key="back" class="kp-btn py-2.5 rounded-xl bg-rose-900/70 hover:bg-rose-800 border border-rose-400/30 text-lg font-bold text-rose-200 active:scale-95">⌫</button>
+                        <button type="button" data-key="0" class="kp-btn py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 arcade-font text-lg font-bold text-white active:scale-95">0</button>
+                        <button type="button" data-key="enter" id="btn-join-private" class="kp-btn py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm active:scale-95">✔ Entrar</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- 3. SELEÇÃO DE LUTADORES & ARENA                                     -->
+    <!-- =================================================================== -->
+    <section id="screen-select" class="hidden fixed inset-0 z-20 flex flex-col p-3 sm:p-5 bg-slate-950/88 backdrop-blur-md overflow-y-auto vk-scroll">
+        <div class="max-w-5xl w-full mx-auto flex flex-col gap-3 my-auto">
+            <!-- Header -->
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <button id="btn-select-back" type="button" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-xs sm:text-sm font-bold text-white transition active:scale-95">
+                    ← Voltar
+                </button>
+                <h2 id="select-mode-title" class="arcade-font text-lg sm:text-2xl font-bold uppercase tracking-wider text-amber-300">
+                    Escolhe o Teu Guerreiro
+                </h2>
+                <div id="select-online-badge" class="hidden px-3 py-1.5 rounded-full bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 text-xs font-bold">
+                    Online
+                </div>
+            </div>
+
+            <!-- Banner J1 vs J2 -->
+            <div class="grid grid-cols-2 gap-2.5">
+                <div id="select-p1-card" class="rounded-2xl border-2 border-cyan-400/60 bg-slate-900/90 p-2.5 sm:p-3 flex items-center justify-between gap-2">
+                    <div>
+                        <div class="text-[10px] sm:text-xs font-extrabold uppercase tracking-wider text-cyan-300" id="select-p1-slot-label">JOGADOR 1</div>
+                        <div class="arcade-font text-base sm:text-xl font-bold text-white" id="select-p1-name">Kairo</div>
+                        <div class="text-[11px] text-amber-300/90" id="select-p1-super">Super: Canhão Solar Kame</div>
+                    </div>
+                    <span id="select-p1-ready" class="hidden px-2.5 py-1 rounded-lg bg-emerald-500/25 border border-emerald-400/50 text-emerald-300 text-xs font-extrabold">✔ PRONTO</span>
+                </div>
+                <div id="select-p2-card" class="rounded-2xl border-2 border-rose-400/60 bg-slate-900/90 p-2.5 sm:p-3 flex items-center justify-between gap-2">
+                    <div>
+                        <div class="text-[10px] sm:text-xs font-extrabold uppercase tracking-wider text-rose-300" id="select-p2-slot-label">JOGADOR 2</div>
+                        <div class="arcade-font text-base sm:text-xl font-bold text-white" id="select-p2-name">Vex</div>
+                        <div class="text-[11px] text-amber-300/90" id="select-p2-super">Super: Tempestade Galáctica</div>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <button id="btn-p2-random" type="button" class="hidden px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-white/15 text-xs font-bold text-slate-200 active:scale-95">🎲 Aleatório</button>
+                        <span id="select-p2-ready" class="hidden px-2.5 py-1 rounded-lg bg-emerald-500/25 border border-emerald-400/50 text-emerald-300 text-xs font-extrabold">✔ PRONTO</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Indicador de quem está a escolher (em 2J Local / CPU) -->
+            <div id="select-turn-tabs" class="hidden flex items-center justify-center gap-2">
+                <button id="tab-pick-p1" type="button" class="px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-cyan-400 text-slate-950 transition">
+                    Escolher J1
+                </button>
+                <button id="tab-pick-p2" type="button" class="px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-slate-800 text-slate-300 border border-white/15 transition">
+                    Escolher J2 / Rival
+                </button>
+            </div>
+
+            <!-- Grelha dos 6 Lutadores -->
+            <div id="fighters-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                <!-- Preenchido dinamicamente por game.js a partir de VK.Config.FIGHTERS -->
+            </div>
+
+            <!-- Seletor de Arena + Dificuldade -->
+            <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-slate-900/85 border border-white/10 p-3">
+                <div id="arena-selector-wrap" class="flex flex-wrap items-center gap-1.5">
+                    <span class="text-xs font-bold text-slate-400 mr-1">Arena:</span>
+                    <button type="button" data-arena="temple" class="arena-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-200 border border-white/10 transition">🏛️ Templo Celeste</button>
+                    <button type="button" data-arena="volcano" class="arena-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-200 border border-white/10 transition">🌋 Planeta Vulcão</button>
+                    <button type="button" data-arena="neon_ring" class="arena-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-200 border border-white/10 transition">🏟️ Torneio Néon</button>
+                    <button type="button" data-arena="random" class="arena-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-200 border border-white/10 transition">🎲 Aleatória</button>
+                    <span id="arena-host-note" class="hidden text-[11px] text-cyan-300 ml-1">(Escolhida pelo J1)</span>
+                </div>
+
+                <div id="difficulty-selector-wrap" class="hidden flex flex-wrap items-center gap-1.5">
+                    <span class="text-xs font-bold text-slate-400 mr-1">CPU:</span>
+                    <button type="button" data-diff="easy" class="diff-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-200 border border-white/10 transition">Iniciado</button>
+                    <button type="button" data-diff="medium" class="diff-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-200 border border-white/10 transition">Guerreiro Z</button>
+                    <button type="button" data-diff="hard" class="diff-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-200 border border-white/10 transition">Lenda</button>
+                </div>
+            </div>
+
+            <!-- Botão Confirmar -->
+            <div class="flex flex-col items-center gap-1.5">
+                <button id="btn-select-confirm" type="button" class="w-full sm:w-auto sm:min-w-[280px] px-8 py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 hover:from-amber-300 hover:to-rose-400 text-slate-950 arcade-font font-bold text-lg uppercase tracking-wider shadow-xl shadow-orange-500/30 transition active:scale-[0.98]">
+                    ⚔️ LUTAR!
+                </button>
+                <p id="select-wait-msg" class="hidden text-xs sm:text-sm font-bold text-cyan-300 animate-pulse"></p>
+            </div>
+        </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- 4. TORRE DE CAMPEÕES (ESCADA DOS 5 DEGRAUS)                         -->
+    <!-- =================================================================== -->
+    <section id="screen-tower" class="hidden fixed inset-0 z-20 flex flex-col p-4 sm:p-6 bg-slate-950/90 backdrop-blur-lg overflow-y-auto vk-scroll">
+        <div class="max-w-xl w-full mx-auto flex flex-col gap-4 my-auto">
+            <div class="text-center">
+                <span class="text-xs font-bold uppercase tracking-widest text-amber-300">Modo 1 Jogador</span>
+                <h2 class="arcade-font text-2xl sm:text-4xl font-bold uppercase text-white mt-0.5">
+                    🏆 Torre de Campeões
+                </h2>
+                <p id="tower-player-sub" class="text-xs sm:text-sm text-slate-300 mt-1"></p>
+            </div>
+
+            <!-- Escada Visual (Topo = Degrau 5, Base = Degrau 1) -->
+            <div id="tower-steps-list" class="flex flex-col gap-2">
+                <!-- Preenchido dinamicamente por game.js -->
+            </div>
+
+            <div class="flex flex-wrap items-center justify-center gap-3 mt-1">
+                <button id="btn-tower-back" type="button" class="px-5 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-sm font-bold text-slate-200 transition active:scale-95">
+                    ← Trocar Lutador
+                </button>
+                <button id="btn-tower-fight" type="button" class="px-8 py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 arcade-font font-bold text-base uppercase tracking-wider shadow-xl shadow-orange-500/30 transition active:scale-95">
+                    ⚔️ Entrar na Arena!
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- 5. HUD DE COMBATE + CONTROLOS TÁTEIS + LEGENDAS                     -->
+    <!-- =================================================================== -->
+    <section id="hud-playing" class="hidden fixed inset-0 z-10 pointer-events-none flex flex-col justify-between">
+        <!-- Dica de orientação retrato em mobile -->
+        <div id="portrait-tip" class="hidden pointer-events-auto bg-indigo-950/95 border-b border-cyan-400/40 px-3 py-1.5 flex items-center justify-between gap-2 text-[11px] font-bold text-cyan-200">
+            <span>📱 Dica: Roda o telemóvel na horizontal para veres melhor a arena!</span>
+            <button id="btn-close-portrait-tip" type="button" class="px-2 py-0.5 rounded bg-white/10 text-white">✕</button>
+        </div>
+
+        <!-- Barra HUD Superior -->
+        <div class="hud-top-wrap w-full max-w-6xl mx-auto px-2.5 sm:px-5 pt-2 sm:pt-3">
+            <div class="grid grid-cols-[1fr_auto_1fr] items-start gap-2 sm:gap-4">
+                <!-- Lado P1 -->
+                <div class="flex flex-col gap-1">
+                    <div class="flex items-center justify-between gap-1 text-xs sm:text-sm font-extrabold">
+                        <div class="flex items-center gap-1.5 truncate">
+                            <span id="hud-p1-name" class="arcade-font uppercase tracking-wide text-cyan-200 drop-shadow truncate">J1 • Kairo</span>
+                            <span id="hud-p1-super-tag" class="hidden px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 text-[10px] font-black">SUPER</span>
+                        </div>
+                        <div id="hud-p1-rounds" class="flex items-center gap-1 shrink-0">
+                            <span class="w-3 h-3 rounded-full border border-amber-300 bg-slate-900/80"></span>
+                            <span class="w-3 h-3 rounded-full border border-amber-300 bg-slate-900/80"></span>
+                        </div>
+                    </div>
+                    <!-- Barra de Vida P1 -->
+                    <div class="hud-hp-bar relative h-4 sm:h-5 rounded-full bg-slate-950/85 border-2 border-white/25 overflow-hidden shadow-lg">
+                        <div id="hud-p1-hp-trail" class="absolute inset-y-0 left-0 bg-amber-400/90 transition-all duration-300" style="width: 100%"></div>
+                        <div id="hud-p1-hp" class="absolute inset-y-0 left-0 bg-gradient-to-r from-emerald-400 via-lime-400 to-cyan-400 transition-all duration-75" style="width: 100%"></div>
+                    </div>
+                    <!-- Barra de Ki P1 -->
+                    <div class="flex items-center gap-1.5">
+                        <div id="hud-p1-ki-wrap" class="hud-ki-bar flex-1 h-2.5 sm:h-3 rounded-full bg-slate-950/85 border border-cyan-400/40 overflow-hidden">
+                            <div id="hud-p1-ki" class="h-full bg-gradient-to-r from-cyan-400 via-sky-400 to-amber-300 transition-all duration-75" style="width: 25%"></div>
+                        </div>
+                        <span id="hud-p1-ki-text" class="arcade-font text-[10px] sm:text-xs font-bold text-cyan-200 w-9 text-right">25%</span>
+                    </div>
+                </div>
+
+                <!-- Centro: Relógio, Ping, Botões -->
+                <div class="flex flex-col items-center gap-1">
+                    <div class="flex items-center gap-1.5">
+                        <button id="btn-hud-mute" type="button" class="pointer-events-auto w-8 h-8 rounded-lg bg-slate-950/80 hover:bg-slate-800 border border-white/20 flex items-center justify-center text-sm transition active:scale-95" title="Som">
+                            🔊
+                        </button>
+                        <div id="hud-timer" class="hud-timer-box arcade-font min-w-[56px] sm:min-w-[68px] text-center px-2.5 py-1 rounded-xl bg-slate-950/90 border-2 border-amber-400/60 text-xl sm:text-3xl font-bold text-amber-300 shadow-lg leading-none">
+                            60
+                        </div>
+                        <button id="btn-hud-pause" type="button" class="pointer-events-auto w-8 h-8 rounded-lg bg-slate-950/80 hover:bg-slate-800 border border-white/20 flex items-center justify-center text-sm font-bold transition active:scale-95" title="Pausa">
+                            ⏸
+                        </button>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span id="hud-round-label" class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-200 bg-slate-950/70 px-2 py-0.5 rounded-full">
+                            Ronda 1
+                        </span>
+                        <span id="hud-ping-badge" class="hidden text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-950/80 border border-white/15 text-emerald-300">
+                            🟢 20ms
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Lado P2 -->
+                <div class="flex flex-col gap-1">
+                    <div class="flex items-center justify-between gap-1 text-xs sm:text-sm font-extrabold">
+                        <div id="hud-p2-rounds" class="flex items-center gap-1 shrink-0">
+                            <span class="w-3 h-3 rounded-full border border-amber-300 bg-slate-900/80"></span>
+                            <span class="w-3 h-3 rounded-full border border-amber-300 bg-slate-900/80"></span>
+                        </div>
+                        <div class="flex items-center gap-1.5 truncate">
+                            <span id="hud-p2-super-tag" class="hidden px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 text-[10px] font-black">SUPER</span>
+                            <span id="hud-p2-name" class="arcade-font uppercase tracking-wide text-rose-200 drop-shadow truncate">J2 • Vex</span>
+                        </div>
+                    </div>
+                    <!-- Barra de Vida P2 (espelhada para encolher para a direita) -->
+                    <div class="hud-hp-bar relative h-4 sm:h-5 rounded-full bg-slate-950/85 border-2 border-white/25 overflow-hidden shadow-lg">
+                        <div id="hud-p2-hp-trail" class="absolute inset-y-0 right-0 bg-amber-400/90 transition-all duration-300" style="width: 100%"></div>
+                        <div id="hud-p2-hp" class="absolute inset-y-0 right-0 bg-gradient-to-l from-rose-500 via-orange-400 to-amber-400 transition-all duration-75" style="width: 100%"></div>
+                    </div>
+                    <!-- Barra de Ki P2 -->
+                    <div class="flex items-center gap-1.5">
+                        <span id="hud-p2-ki-text" class="arcade-font text-[10px] sm:text-xs font-bold text-rose-200 w-9 text-left">25%</span>
+                        <div id="hud-p2-ki-wrap" class="hud-ki-bar flex-1 h-2.5 sm:h-3 rounded-full bg-slate-950/85 border border-rose-400/40 overflow-hidden flex justify-end">
+                            <div id="hud-p2-ki" class="h-full bg-gradient-to-l from-rose-400 via-fuchsia-400 to-amber-300 transition-all duration-75" style="width: 25%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Zona Central: Anúncios, Combos e Reações -->
+        <div class="relative flex-1 flex items-center justify-center px-4">
+            <div id="hud-p1-combo" class="hidden absolute left-4 sm:left-8 top-6 arcade-font text-lg sm:text-2xl font-bold text-amber-300 drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
+                3 HITS!
+            </div>
+            <div id="hud-p2-combo" class="hidden absolute right-4 sm:right-8 top-6 arcade-font text-lg sm:text-2xl font-bold text-rose-300 drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
+                3 HITS!
+            </div>
+
+            <div id="hud-banner" class="hidden text-center px-6 py-3 rounded-3xl bg-slate-950/75 border-2 border-amber-400/70 backdrop-blur-sm shadow-2xl">
+                <div id="hud-banner-title" class="arcade-font text-3xl sm:text-6xl font-bold uppercase tracking-wider text-transparent bg-clip-text bg-gradient-to-b from-yellow-200 via-amber-400 to-orange-500 drop-shadow">
+                    RONDA 1
+                </div>
+                <div id="hud-banner-sub" class="hidden text-xs sm:text-base font-bold text-white mt-1"></div>
+            </div>
+        </div>
+
+        <!-- Zona Inferior: Legendas PC ou Controlos Táteis Mobile -->
+        <div class="w-full">
+            <!-- Legenda 1J / Torre / Online -->
+            <div id="pc-legend-1p" class="hidden w-full text-center pb-2 px-3">
+                <span class="inline-block px-3.5 py-1 rounded-full bg-slate-950/75 border border-white/10 text-[11px] sm:text-xs font-semibold text-slate-200 backdrop-blur-sm">
+                    A/D Mover • W Saltar • S Agachar • J Soco • K Pontapé • U Ki (Segurar = Aura) • L Defesa/Dash • Espaço Super
+                </span>
+            </div>
+
+            <!-- Legenda 2J Local -->
+            <div id="pc-legend-2p" class="hidden w-full flex flex-wrap items-center justify-between gap-2 px-3 pb-2">
+                <span class="px-3 py-1 rounded-full bg-cyan-950/85 border border-cyan-400/40 text-[11px] font-bold text-cyan-200 backdrop-blur-sm">
+                    J1: WASD • F Soco • G Pontapé • R Ki • H Def/Dash • T Super
+                </span>
+                <span class="px-3 py-1 rounded-full bg-rose-950/85 border border-rose-400/40 text-[11px] font-bold text-rose-200 backdrop-blur-sm">
+                    J2: Setas • K Soco • L Pontapé • I Ki • O Def/Dash • P Super
+                </span>
+            </div>
+
+            <!-- Controlos Táteis Mobile (Multitoque Diamante) -->
+            <div id="touch-controls" class="hidden touch-bottom-wrap pointer-events-none w-full flex items-end justify-between px-3 sm:px-6 pb-3 sm:pb-5">
+                <!-- Mão Esquerda: Botão Salto + Joystick -->
+                <div id="touch-left-wrap" class="flex flex-col items-center gap-2 pointer-events-auto">
+                    <button id="touch-jump" type="button" class="touch-zone w-[46px] h-[46px] rounded-full bg-sky-500/85 border-2 border-white/50 text-white text-xl font-bold shadow-lg flex items-center justify-center active:scale-90">
+                        ⬆️
+                    </button>
+                    <div id="touch-joystick" class="touch-zone relative w-[120px] h-[120px] rounded-full bg-slate-950/55 border-2 border-white/30 backdrop-blur-sm flex items-center justify-center">
+                        <div class="w-10 h-10 rounded-full border border-white/15"></div>
+                        <div id="touch-stick-knob" class="absolute w-12 h-12 rounded-full bg-gradient-to-br from-cyan-300 to-blue-500 border-2 border-white/80 shadow-xl pointer-events-none" style="transform: translate(0px, 0px);"></div>
+                    </div>
+                </div>
+
+                <!-- Mão Direita: Botão Dinâmico SUPER/FINALIZAR + Diamante 4 Botões -->
+                <div class="flex flex-col items-end gap-2 pointer-events-auto">
+                    <button id="touch-super" type="button" class="hidden touch-zone w-[136px] h-[50px] rounded-2xl bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 border-2 border-yellow-200 text-slate-950 arcade-font font-black text-base uppercase tracking-wide super-btn-pulse flex items-center justify-center gap-1">
+                        ⚡ SUPER!
+                    </button>
+                    <div class="diamond-grid">
+                        <button id="touch-ki" type="button" class="diamond-btn text-white">
+                            <span class="text-lg">✨</span>
+                            <span class="text-[9px] uppercase tracking-tight">KI</span>
+                        </button>
+                        <button id="touch-punch" type="button" class="diamond-btn text-slate-950">
+                            <span class="text-lg">👊</span>
+                            <span class="text-[9px] uppercase tracking-tight">SOCO</span>
+                        </button>
+                        <button id="touch-kick" type="button" class="diamond-btn text-white">
+                            <span class="text-lg">🦵</span>
+                            <span class="text-[9px] uppercase tracking-tight">PONTAPÉ</span>
+                        </button>
+                        <button id="touch-guard" type="button" class="diamond-btn text-slate-950">
+                            <span class="text-lg">🛡️</span>
+                            <span class="text-[8px] uppercase tracking-tight">DEF/DASH</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- 6. OVERLAY DE PAUSA                                                 -->
+    <!-- =================================================================== -->
+    <section id="screen-paused" class="hidden fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md">
+        <div class="w-full max-w-sm rounded-3xl border border-white/15 bg-slate-900/95 p-5 sm:p-6 shadow-2xl text-center flex flex-col gap-2.5">
+            <h2 class="arcade-font text-2xl sm:text-3xl font-bold uppercase text-amber-300">⏸ Pausa</h2>
+            <p id="pause-online-note" class="hidden text-xs text-cyan-300 font-semibold -mt-1">
+                Combate Online em curso — os teus controlos estão pausados enquanto este menu está aberto.
+            </p>
+
+            <button id="btn-pause-resume" type="button" class="w-full py-3 rounded-2xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-extrabold text-sm uppercase tracking-wider transition active:scale-95">
+                ▶ Voltar à Luta
+            </button>
+            <button id="btn-pause-restart" type="button" class="w-full py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-white font-bold text-sm transition active:scale-95">
+                🔄 Reiniciar Combate
+            </button>
+            <button id="btn-pause-reselect" type="button" class="w-full py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-white font-bold text-sm transition active:scale-95">
+                🔄 Trocar Lutador
+            </button>
+            <div class="grid grid-cols-2 gap-2">
+                <button id="btn-pause-mute" type="button" class="py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-white font-bold text-xs sm:text-sm transition active:scale-95">
+                    🔊 Som
+                </button>
+                <button id="btn-pause-touch" type="button" class="py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-white font-bold text-xs sm:text-sm transition active:scale-95">
+                    📱 Tátil: OFF
+                </button>
+            </div>
+            <button id="btn-pause-leave" type="button" class="hidden w-full py-2.5 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-sm transition active:scale-95">
+                🚪 Sair da Sala
+            </button>
+            <button id="btn-pause-menu" type="button" class="w-full py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-slate-200 font-bold text-sm transition active:scale-95">
+                🏠 Menu Principal
+            </button>
+            <a id="btn-pause-catalog" href="../../index.html" class="w-full py-2.5 rounded-2xl bg-slate-950 hover:bg-slate-800 border border-white/10 text-slate-300 font-bold text-sm transition block">
+                🏠 Catálogo
+            </a>
+        </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- 7. FIM DE COMBATE / VITÓRIA NA TORRE (3D VISÍVEL NO CENTRO!)        -->
+    <!-- =================================================================== -->
+    <section id="screen-match-over" class="hidden fixed inset-0 z-20 pointer-events-none flex flex-col justify-between p-4 sm:p-6">
+        <!-- Topo: Título do Vencedor e Placar -->
+        <div class="text-center max-w-2xl mx-auto pointer-events-auto">
+            <div class="inline-block px-5 py-2.5 rounded-3xl bg-slate-950/80 border-2 border-amber-400/60 backdrop-blur-md shadow-2xl">
+                <h2 id="over-title" class="arcade-font text-2xl sm:text-4xl font-bold uppercase text-amber-300">
+                    🏆 VITÓRIA DE JOGADOR 1!
+                </h2>
+                <p id="over-subtitle" class="text-xs sm:text-sm font-semibold text-slate-200 mt-0.5"></p>
+                <div id="over-session-score" class="hidden mt-1.5 text-xs font-extrabold text-cyan-300">
+                    Placar da Sessão: J1 0 — 0 J2
+                </div>
+            </div>
+
+            <!-- Bolha de reação recebida (Online) -->
+            <div id="over-reaction-bubble" class="hidden mt-2 inline-block px-4 py-1.5 rounded-full bg-amber-400 text-slate-950 font-extrabold text-sm shadow-xl banner-pop">
+            </div>
+        </div>
+
+        <!-- Fundo: Reações Online + Botões de Ação -->
+        <div class="max-w-2xl w-full mx-auto flex flex-col items-center gap-2.5 pointer-events-auto">
+            <!-- 3 Reações Seguras (Online apenas) -->
+            <div id="over-reactions" class="hidden flex flex-wrap items-center justify-center gap-2">
+                <button type="button" data-reaction="gg" class="react-btn px-3.5 py-2 rounded-full bg-slate-900/90 hover:bg-slate-800 border border-amber-400/40 text-xs sm:text-sm font-bold text-white shadow-lg transition active:scale-95">
+                    🔥 Boa luta!
+                </button>
+                <button type="button" data-reaction="wow" class="react-btn px-3.5 py-2 rounded-full bg-slate-900/90 hover:bg-slate-800 border border-cyan-400/40 text-xs sm:text-sm font-bold text-white shadow-lg transition active:scale-95">
+                    ⚡ Que poder!
+                </button>
+                <button type="button" data-reaction="rematch" class="react-btn px-3.5 py-2 rounded-full bg-slate-900/90 hover:bg-slate-800 border border-rose-400/40 text-xs sm:text-sm font-bold text-white shadow-lg transition active:scale-95">
+                    🥊 Desforra!
+                </button>
+            </div>
+
+            <p id="over-online-status" class="hidden text-xs sm:text-sm font-bold text-cyan-200 bg-slate-950/80 px-4 py-1.5 rounded-full border border-cyan-400/30"></p>
+
+            <!-- Botões de Ação -->
+            <div class="flex flex-wrap items-center justify-center gap-2.5 w-full">
+                <button id="btn-over-next-tower" type="button" class="hidden px-6 py-3 rounded-2xl bg-gradient-to-r from-emerald-400 to-cyan-400 hover:from-emerald-300 hover:to-cyan-300 text-slate-950 arcade-font font-bold text-sm sm:text-base uppercase shadow-xl transition active:scale-95">
+                    ⬆️ Próximo Degrau
+                </button>
+                <button id="btn-over-rematch" type="button" class="px-6 py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 arcade-font font-bold text-sm sm:text-base uppercase shadow-xl transition active:scale-95">
+                    🥊 Desforra
+                </button>
+                <button id="btn-over-reselect" type="button" class="px-5 py-3 rounded-2xl bg-slate-900/90 hover:bg-slate-800 border border-white/20 text-white font-bold text-sm transition active:scale-95">
+                    🔄 Trocar Lutador
+                </button>
+                <button id="btn-over-leave" type="button" class="hidden px-5 py-3 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm transition active:scale-95">
+                    🚪 Sair da Sala
+                </button>
+                <button id="btn-over-menu" type="button" class="px-5 py-3 rounded-2xl bg-slate-900/90 hover:bg-slate-800 border border-white/20 text-slate-200 font-bold text-sm transition active:scale-95">
+                    🏠 Menu Principal
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Modal de Desconexão Online -->
+    <div id="modal-online-disconnect" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
+        <div class="max-w-sm w-full rounded-3xl border border-rose-400/40 bg-slate-900 p-6 text-center shadow-2xl flex flex-col gap-4">
+            <div class="text-4xl">📡</div>
+            <p id="disconnect-modal-msg" class="text-base font-bold text-white">A ligação com o teu amigo desligou-se!</p>
+            <div class="flex flex-col gap-2">
+                <button id="btn-disc-lobby" type="button" class="w-full py-3 rounded-2xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-extrabold text-sm transition active:scale-95">
+                    🌐 Voltar às Salas Online
+                </button>
+                <button id="btn-disc-menu" type="button" class="w-full py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-white font-bold text-sm transition active:scale-95">
+                    🏠 Menu Principal
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- SCRIPTS NA ORDEM EXATA DA SPEC 2.2 (SEM ES MODULES!)                -->
+    <!-- =================================================================== -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <script src="js/config.js"></script>
+    <script src="js/audio.js"></script>
+    <script src="js/fighters.js"></script>
+    <script src="js/arenas.js"></script>
+    <script src="js/net.js"></script>
+    <script src="js/ai.js"></script>
+    <script src="js/game.js"></script>
+</body>
+</html>

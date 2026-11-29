@@ -1,429 +1,451 @@
-# SPEC.md — Grand Turbo City: Vice Neon
+# SPEC.md — Vice Kombat
 
-Especificação funcional e técnica autossuficiente para o desenvolvimento do jogo **Grand Turbo City: Vice Neon**, integrado no catálogo **Estúdio de Jogos do Vicente — Arcade 3D**.
+Especificação funcional e técnica autossuficiente para o desenvolvimento do jogo **Vice Kombat**, integrado no catálogo **Estúdio de Jogos do Vicente — Arcade 3D**.
 
 ---
 
-## 1. Visão Geral e Contexto do Projeto
+## 1. Visão Geral, Contexto e Adequação à Idade
 
-- **Repositório:** `vice_games` (site estático HTML/JS alojado em GitHub Pages, zero build step).
-- **Idioma obrigatório:** **Português de Portugal (PT-PT)** em toda a UI, textos, briefings, botões e mensagens (ex.: *telemóvel*, *ecrã*, *rato*, *mota*, *camião*, *polícia*, *oficina*).
-- **Público-alvo:** Crianças de **8 anos**. O jogo oferece a estética e emoção de um mundo aberto estilo *GTA Vice City* (carros rápidos, mota, perseguições com sirenes, saltos em rampas, personalização na garagem, exploração a pé e de carro), mantendo-se **100% seguro e adequado à idade**.
-- **Regras invioláveis de adequação à idade:**
-  1. **Zero armas, zero tiros, zero sangue, zero violência.**
-  2. **Zero atropelamentos:** peões cartoon nunca sofrem dano; quando um veículo se aproxima, saltam para longe da estrada a acenar.
-  3. **Polícia humana clássica estilo desenho animado:** agentes cartoon sem armas; perseguem com sirenes e passam uma *"Multa!"* divertida por contacto — sem violência.
-  4. **Personagem a pé invencível:** a personagem a pé nunca perde vida nem sofre dano.
-  5. **Zero frustração punitiva:** sem "Game Over" definitivo. Se o escudo do veículo chegar a `0` ou houver multa, há recuperação/repetição imediata em 1 clique.
+- **Repositório:** `vice_games` (site estático HTML/JS alojado em GitHub Pages, zero *build step*).
+- **Idioma obrigatório:** **Português de Portugal (PT-PT)** em toda a interface, menus, botões, legendas de controlos, mensagens de ligação online, anúncios de ronda e catálogo (ex.: *ecrã*, *telemóvel*, *rato*, *sala*, *ronda*, *pontapé*, *defesa*, *desforra*, *a aguardar adversário*).
+- **Público-alvo:** Crianças de **8 anos**. O jogo funde a estrutura clássica e a emoção de **Mortal Kombat** (combates à melhor de 3 rondas, **Torre de Campeões**, poder de congelar e momento final **"FINALIZA-O!"**) com guerreiros 3D de cabelos espetados, auras flamejantes, transformações e poderes de energia ao estilo **Dragon Ball** — com suporte para **Multiplayer Online 1v1 em computadores e telemóveis diferentes**.
+- **Regras invioláveis de adequação à idade e segurança online:**
+  1. **Zero sangue, zero mutilações, zero violência gráfica ou macabra:** todos os impactos usam faíscas elétricas, ondas de choque luminosas, partículas néon e vibração de câmara (*screen-shake*).
+  2. **Momento "FINALIZA-O!" 100% estilo Anime / Cartoon:** sem morte nem violência realista; o golpe final lança um super ataque luminoso cinematográfico que projeta o rival para o céu até brilhar como uma estrela distante (`"🌟 SUPER K.O. ÉPICO!"`), aparecendo depois sentado/tonto com estrelinhas a rodar sobre a cabeça no ecrã `MATCH_OVER`.
+  3. **Zero chat de texto, zero chat de voz e zero nomes livres (nicknames ou nomes de sala digitados):** elimina por completo qualquer risco de palavrões, *bullying* ou contacto impróprio no modo online. Os jogadores são identificados exclusivamente como **`JOGADOR 1`** e **`JOGADOR 2`** e pelo nome oficial do lutador escolhido.
+  4. **Comunicação online restrita a 3 reações pré-definidas:** no fim da partida existem apenas 3 botões fixos seguros (`"🔥 Boa luta!"`, `"⚡ Que poder!"`, `"🥊 Desforra!"`), validados por *whitelist* estrita.
+  5. **Zero frustração punitiva:** *input buffer* de `140 ms`, possibilidade de repetir qualquer degrau da Torre sem perder progresso e desforra online rápida sem sair da sala (1 clique por jogador).
 
 ---
 
 ## 2. Arquitetura Técnica e Estrutura de Ficheiros
 
 ### 2.1 Restrições Técnicas
-- **Sem build step** (sem Webpack, Vite, npm ou TypeScript).
-- **Compatibilidade dupla:** deve funcionar tanto em HTTPS (GitHub Pages) como aberto localmente via `file://`.
-  - **Obrigatório:** usar scripts clássicos (`<script src="js/..."></script>`) partilhando o namespace global `window.GTC = window.GTC || {}`. **NÃO usar** `<script type="module">` (bloqueado por CORS em `file://`).
-- **Dependências CDN:**
-  - `Three.js r128`: `https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js`
+- **Sem *build step*** (sem Webpack, Vite, npm ou TypeScript).
+- **Compatibilidade dupla:**
+  - Os modos locais (**Torre de Campeões**, **Luta Rápida vs. CPU** e **2 Jogadores no Mesmo PC**) devem funcionar a 100% tanto em HTTPS (GitHub Pages) como abertos localmente via `file://`.
+  - O modo **Online 1v1 (PeerJS / WebRTC)** funciona em HTTPS (GitHub Pages) e `http://localhost`; se aberto sem internet ou se o servidor de sinalização PeerJS estiver inacessível, deve capturar o erro de forma limpa e mostrar aviso amigável em PT-PT sugerindo os modos locais.
+  - **Obrigatório:** usar scripts clássicos (`<script src="js/..."></script>`) partilhando o namespace global `window.VK = window.VK || {}`. **NÃO usar** `<script type="module">` (bloqueado por CORS em `file://`).
+- **Dependências CDN obrigatórias:**
   - `Tailwind CSS`: `https://cdn.tailwindcss.com`
-  - `Google Fonts`: `Chakra Petch` (títulos arcade/HUD) e `Outfit` (texto legível).
-- **Física:** **NÃO usar Cannon.js**. Implementar física arcade própria em `vehicles.js` e `game.js`.
-- **Zero assets externos obrigatórios:** todas as texturas são geradas via `THREE.CanvasTexture` (`textures.js`) e todo o áudio/música via **Web Audio API** (`audio.js`).
+  - `Google Fonts`: `Chakra Petch` (pesos `600;700`, títulos arcade/HUD) e `Outfit` (pesos `400;600;700;800`, texto legível)
+  - `Three.js r128`: `https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js`
+  - `PeerJS 1.5.4`: `https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js`
+- **Zero assets externos obrigatórios:** modelos 3D esculpidos proceduralmente em Three.js, texturas faciais/superfícies geradas via `THREE.CanvasTexture` e toda a música/efeitos sonoros sintetizados via **Web Audio API** (`audio.js`).
 
 ### 2.2 Estrutura de Ficheiros e Ordem de Carregamento
 
 ```text
 / (raiz do repositório)
-├── index.html                           # Catálogo principal (ATUALIZAR)
-├── SPEC.md                              # Esta especificação
+├── index.html                        # Catálogo principal (ATUALIZAR filtro + cartão Vice Kombat)
+├── SPEC.md                           # Esta especificação
 └── jogos/
-    └── grand_turbo_city/
-        ├── index.html                   # Estrutura DOM: Canvas, HUD, Minimapa, Menus, Garagem, Controlos Táteis
+    └── vice_kombat/
+        ├── index.html                # Estrutura DOM: Canvas 3D, Menus, Salas Online, Torre, Seleção, HUD e Controlos Táteis
         └── js/
-            ├── textures.js              # window.GTC.Textures
-            ├── audio.js                 # window.GTC.Audio
-            ├── city.js                  # window.GTC.City
-            ├── vehicles.js              # window.GTC.Vehicles
-            ├── missions.js              # window.GTC.Missions
-            └── game.js                  # window.GTC.Game (bootstrap + loop principal)
+            ├── config.js             # window.VK.Config
+            ├── audio.js              # window.VK.Audio
+            ├── fighters.js           # window.VK.Fighters
+            ├── arenas.js             # window.VK.Arenas
+            ├── net.js                # window.VK.Net
+            ├── ai.js                 # window.VK.AI
+            └── game.js               # window.VK.Game (bootstrap + loop principal)
 ```
 
-**Ordem de `<script>` em `jogos/grand_turbo_city/index.html`:**
+**Ordem exata de `<script>` no final de `jogos/vice_kombat/index.html`:**
 1. `three.min.js`
-2. `js/textures.js`
-3. `js/audio.js`
-4. `js/city.js`
-5. `js/vehicles.js`
-6. `js/missions.js`
-7. `js/game.js`
+2. `peerjs.min.js`
+3. `js/config.js`
+4. `js/audio.js`
+5. `js/fighters.js`
+6. `js/arenas.js`
+7. `js/net.js`
+8. `js/ai.js`
+9. `js/game.js`
 
-### 2.3 Contrato Interno entre Módulos (`window.GTC`)
+### 2.3 Contrato Interno entre Módulos (`window.VK`)
 
-Cada ficheiro regista o seu módulo em `window.GTC`:
-
-1. **`GTC.Textures`**:
-   - `init()`: gera e guarda em cache todas as `THREE.CanvasTexture`.
-   - `get(name)`: devolve textura (`'road'`, `'crosswalk'`, `'building0'..'building3'`, `'sand'`, `'water'`, `'grass'`, `'plaza'`, `'ramp'`, `'container'`).
-2. **`GTC.Audio`**:
-   - `unlock()`: cria/retoma `AudioContext` com segurança (`try/catch`).
-   - `setMuted(bool)`, `setRadioStation(idx)` (`0` Synthwave, `1` Pop Arcade, `2` Silêncio), `updateEngine(speedNorm, isMoto, active)`.
-   - `playSfx(type)`: `'horn'`, `'sirenToggle'`, `'nitro'`, `'jump'`, `'pickup'`, `'paint'`, `'hit'`, `'emp'`, `'ticket'`, `'victory'`, `'wave'`.
-   - `setSirenActive(bool)`: liga/desliga som contínuo de sirene policial.
-3. **`GTC.City`**:
-   - `build(scene)`: constrói toda a cidade 3D e popula os dados estruturais.
-   - `setTimeOfDay(mode)` (`'sunset' | 'day' | 'night'`): atualiza céu, nevoeiro, luzes, emissivo das janelas e mar.
-   - `update(dt, time, vehicles)`: anima água do mar, luzes da Oficina, peões cartoon e desvio de peões.
-   - Dados expostos:
-     - `BOUNDS`: `{ minX: -172, maxX: 150, minZ: -172, maxZ: 172 }`
-     - `ROAD_X`: `[-120, -40, 40, 108]`, `ROAD_Z`: `[-120, -40, 40, 120]`, `ROAD_WIDTH`: `16`
-     - `colliders`: array de `{ minX, maxX, minZ, maxZ, blocksVehicles: true, blocksPedestrian: true }` (edifícios, contentores, pilares das praças com `blocksPedestrian: false`)
-     - `ramps`: array de `{ id, x, z, dirX, dirZ, length: 12, width: 7, height: 3.2 }`
-     - `landmarks`: `{ paintShop: {x:-32, z:0, radius:8}, garage: {x:-108, z:-72, radius:8}, techLab: {x:36, z:-108, radius:8}, plazas: [...] }`
-     - `roadNodes`: array de `{ id, x, z, neighbors: [id...] }` (os 16 cruzamentos da grelha `ROAD_X × ROAD_Z`)
-     - `findNearestRoadPoint(x, z)`: devolve `{ x, z, angle }` no eixo da estrada mais próxima (usado pelo "Repor na Estrada" e anti-stuck da IA).
-     - `isOnSand(x, z)`: devolve `true` se `x >= 118 && x <= 150`.
-4. **`GTC.Vehicles`**:
-   - `CATALOG`: mapa das 7 definições de veículos (`coupe`, `moto`, `buggy`, `van`, `police`, `truck`, `gold_supercar`).
-   - `COLORS`: array de 8 cores de carroçaria com `{ id, name, hex, requiresGold?: boolean }`.
-   - `UNDERGLOWS`: array de 6 modos com `{ id, name, hex }`.
-   - `createVehicle(typeId, opts)`: cria `{ id, typeId, spec, mesh, x, y, z, vy, angle, speed, steerAngle, shield, maxShield, nitro, airtime, isGrounded, color, underglow, sirenOn, isAI, aiRole, empCooldown, stuckTimer, lastPos }` e adiciona à cena.
-   - `createBossTruck()`: cria o Mega-Camião Boss do Nível 10 (`hp: 5, maxHp: 5, radius: 3.6`).
-   - `applyCustomization(vehicle, colorHex, underglowHex)`: atualiza materiais da carroçaria e malha *underglow*.
-   - `stepPhysics(vehicle, input, dt, city, allVehicles, cones)`: atualiza aceleração, curva, drift, nitro, rampas, gravidade, colisões AABB e colisões veículo↔veículo.
-5. **`GTC.Missions`**:
-   - `LEVELS`: array dos 10 objetos de definição de nível (`id: 1..10`, `title`, `briefing`, `startMode`, `startVehicle`, `timeLimit`, `trafficCount`, `init(ctx)`, `update(ctx, dt)`).
-   - `startFreeRoam(ctx)`, `startLevel(levelId, ctx)`, `update(ctx, dt)`, `cleanup(ctx)`.
-   - Controla também a IA de **Polícia**, **Trânsito Ambiente**, **Rivais (Nível 7)**, **Furgão Fugitivo (Nível 5)** e **Mega-Camião Boss (Nível 10)**.
-6. **`GTC.Game`**:
-   - Gere estado global (`state`), persistência `localStorage`, Three.js (`scene`, `camera`, `renderer`), loop `requestAnimationFrame`, personagem a pé, entrada/saída de veículos, 3 câmaras, partículas (chamas nitro, faíscas, confettis), seta 3D de objetivo, minimapa 2D, menus/HUD e input (teclado + tátil).
+1. **`VK.Config`**:
+   - `FIGHTERS`: array/mapa com as definições completas dos 6 lutadores (`id`, `name`, `title`, `scale`, `walkSpeed`, `palette`, `altPalette`, `hairStyle`, `special`, `finisher`).
+   - `ARENAS`: definições das 3 arenas (`temple`, `volcano`, `neon_ring`).
+   - `TOWER_ARENAS`: array fixo de 5 arenas para os 5 degraus da Torre (`['neon_ring', 'temple', 'volcano', 'temple', 'volcano']`).
+   - `OPEN_ROOMS`: as 4 salas abertas de 1 clique (`kame`, `meteoro`, `relampago`, `galaxia`).
+   - `COMBAT`: constantes numéricas de gravidade, hurtboxes, velocidades, `inputBufferMs: 140`, timings, alcances, danos, *hitstun*, *blockstun*, *wakeUpInvuln*, e ganhos de Ki.
+   - `REACTIONS`: mapa fechado `{ gg: '🔥 Boa luta!', wow: '⚡ Que poder!', rematch: '🥊 Desforra!' }`.
+2. **`VK.Audio`**:
+   - `unlock()`: cria ou retoma `AudioContext` com segurança dentro de `try/catch` na primeira interação do utilizador.
+   - `setMuted(bool)`, `isMuted()`, `setMusicMode(mode)` (`'menu' | 'battle' | 'victory' | 'none'`).
+   - `playSfx(type)`: `'uiClick'`, `'uiConfirm'`, `'punch'`, `'heavyHit'`, `'block'`, `'jump'`, `'doubleJump'`, `'dash'`, `'kiBlast'`, `'transform'`, `'beam'`, `'teleport'`, `'electric'`, `'freeze'`, `'iceShatter'`, `'ko'`, `'finishHim'`, `'finisherExplosion'`, `'victory'`.
+   - `setChargeSound(slot, active, kiNorm)`: liga/desliga e atualiza em tempo real o som contínuo ascendente de carregamento de aura de Ki para `'p1'` ou `'p2'`, modulando a frequência proporcionalmente a `kiNorm` (`0.0..1.0`).
+3. **`VK.Fighters`**:
+   - `createFighterMesh(fighterId, useAltPalette)`: constrói e devolve `{ root, parts, auraGroup, icePrisonMesh, dizzyStarsGroup, setTransformed(bool), setFrozen(bool), setDizzy(bool), updateVisuals(state, dt, time) }`.
+   - Gere poses e interpolação suave das 25 animações procedurais (`idle`, `walk`, `jump`, `doubleJump`, `crouch`, `dash`, `guard`, `charge`, `punch1`, `punch2`, `punch3`, `lowPunch`, `airPunch`, `kick`, `lowKick`, `airKick`, `kiShot`, `superCast`, `hit`, `knockdown`, `frozen`, `dizzy`, `victory`, `defeatedSit`, `finisherPose`, `launchedStar`).
+4. **`VK.Arenas`**:
+   - `buildArena(scene, arenaId)`: limpa a arena anterior, configura luzes/céu/nevoeiro e constrói o cenário 3D selecionado (`'temple' | 'volcano' | 'neon_ring'`).
+   - `updateArena(dt, time, intensity)`: anima nuvens, lava/relâmpagos ou holofotes/público nas bancadas.
+   - Sistema de efeitos visuais 3D (`VFX`): `spawnHitSparks(x, y, color, isHeavy)`, `spawnShockwave(x, y, color, radius)`, `spawnDashTrail(x, y, color, facing)`, `spawnTeleportFlash(x, y, color)`, `spawnBeam(originX, originY, facing, color, coreColor, height, duration)`, `spawnStarTwinkle(x, y, color)`, `updateVfx(dt)` e renderização dos projéteis ativos.
+5. **`VK.Net`**:
+   - `joinOpenRoom(roomSlug, callbacks)`: executa o algoritmo de auto-matchmaking P2P de 1 clique.
+   - `createPrivateRoom(callbacks)`: gera código numérico de 4 dígitos e aguarda ligação.
+   - `joinPrivateRoom(code4, callbacks)`: liga como Jogador 2 ao código de 4 dígitos.
+   - `send(msg)`, `leaveRoom()` (envia `{ type: 'LEAVE_ROOM' }` antes de fechar), `disconnect()`, `getRole()` (`'host' | 'guest' | null`), `getPingMs()`, `isConnected()`.
+6. **`VK.AI`**:
+   - `createController(difficulty)` (`'easy' | 'medium' | 'hard'`): devolve controlador com `computeInput(self, opponent, projectiles, combatState, dt)` produzindo exatamente a mesma estrutura de input de um jogador humano.
+   - `buildTowerLadder(playerFighterId)`: gera os 5 adversários ordenados da **Torre de Campeões** (com arena e dificuldade associadas a cada degrau).
+7. **`VK.Game`**:
+   - Gere máquina de estados de ecrãs, `localStorage`, cena Three.js, câmara dinâmica 2.5D, motor determinístico de combate, sincronização online Host/Guest, HUD, controlos PC (1J e 2J) e controlos táteis em diamante.
 
 ### 2.4 Integração no Catálogo (`index.html` da raiz)
-- Adicionar ao array `JOGOS` em `index.html` (antes do cartão `emBreve: true`):
-  - `titulo`: `"Grand Turbo City: Vice Neon"`
-  - `categoria`: `"aventura"`
-  - `categoriaLabel`: `"Mundo Aberto 3D"`
-  - `arquivo`: `"jogos/grand_turbo_city/index.html"`
-  - `emoji`: `"🌴"`
-  - `gradiente`: `"from-fuchsia-500 via-pink-600 to-cyan-600"`
-  - `corBotao`: `"bg-fuchsia-400 hover:bg-fuchsia-300 text-slate-950 shadow-fuchsia-500/25"`
-  - `corBordaHover`: `"hover:border-fuchsia-400/60"`
-  - `descricao`: `"Explora Vice Neon de carro, mota ou a pé! Completa 10 missões emocionantes, salta rampas, personaliza a tua garagem e despista a polícia!"`
-  - `controlosPC`: `"WASD / Setas conduzir e andar • E entrar/sair • Shift Nitro • R Rádio • C Câmara"`
-  - `controlosMobile`: `"Joystick tátil à esquerda • Botões de Turbo, Entrar/Sair, Drift e Buzina"`
-  - `emBreve`: `false`
-- Dentro do jogo (`jogos/grand_turbo_city/index.html`), incluir botão **"🏠 Catálogo"** no Menu Principal e no Menu de Pausa apontando para `../../index.html`.
+1. **Barra de Filtros (`#filter-bar` em `index.html`):**
+   - Adicionar um 4.º botão de filtro com `data-filter="combate"` e texto `"Combate"`, usando exatamente as mesmas classes e comportamento de alternância dos filtros `"Todos"`, `"Aventura"` e `"Desporto"`.
+2. **Array `JOGOS` em `index.html`:**
+   - Inserir imediatamente antes do objeto `"Próximo Grande Jogo 3D"` (`emBreve: true`):
+     - `titulo`: `"Vice Kombat"`
+     - `categoria`: `"combate"`
+     - `categoriaLabel`: `"Combate 3D • Online 1v1"`
+     - `arquivo`: `"jogos/vice_kombat/index.html"`
+     - `emoji`: `"🥊"`
+     - `gradiente`: `"from-red-600 via-orange-500 to-indigo-900"`
+     - `corBotao`: `"bg-orange-400 hover:bg-orange-300 text-slate-950 shadow-orange-500/25"`
+     - `corBordaHover`: `"hover:border-orange-400/60"`
+     - `descricao`: `"Entra na arena 3D com 6 guerreiros estilo Dragon Ball! Carrega a tua aura para te transformares, lança Super Poderes épicos, sobe na Torre de Campeões ou desafia amigos online no PC e telemóvel!"`
+     - `controlosPC`: `"WASD / Setas mover e saltar • J Soco • K Pontapé • U Energia Ki • L Defesa/Dash • Espaço Super"`
+     - `controlosMobile`: `"Joystick à esquerda • Diamante de 4 botões (Soco, Pontapé, Ki, Defesa) + Botão SUPER"`
+     - `emBreve`: `false`
+3. **Navegação de regresso:** dentro de `jogos/vice_kombat/index.html`, incluir botão **"🏠 Catálogo"** no Menu Principal e no Menu de Pausa apontando para `../../index.html`.
 
 ---
 
-## 3. Mundo 3D — Mapa de Vice Neon (`city.js` & `textures.js`)
+## 3. Elenco de 6 Lutadores 3D e Transformação (`config.js` & `fighters.js`)
 
-### 3.1 Dimensões, Limites e Malha Viária Exata
-- **Mundo visual total:** `X ∈ [-180, 180]`, `Z ∈ [-180, 180]` (com oceano decorativo para `X > 150` e bordas com palmeiras/muros exteriores).
-- **Área navegável (limites de colisão):** `X ∈ [-172, 150]`, `Z ∈ [-172, 172]`.
-  - Ao atingir qualquer fronteira desta área, a posição é fixada (*clamp*) dentro do limite, a componente de velocidade perpendicular é anulada com recuo suave de `0.5` u e surge aviso discreto no HUD (`"Limite de Vice Neon"`).
-- **Malha viária ortogonal (estradas de `16` u de largura, passeios de `2` u de cada lado):**
-  - **4 Avenidas Norte–Sul (centradas em X):** `X = -120`, `X = -40`, `X = 40`, `X = 108` (Avenida das Palmeiras junto à praia).
-  - **4 Avenidas Este–Oeste (centradas em Z):** `Z = -120`, `Z = -40`, `Z = 40`, `Z = 120`.
-  - Os **16 cruzamentos** (`ROAD_X × ROAD_Z`) formam os nós de navegação (`roadNodes`) da IA.
+### 3.1 Regras Globais, Proporções 3D e Animações
+- **Desbloqueio total imediato:** todos os **6 lutadores** estão desbloqueados desde o início em todos os modos (garantindo paridade total no Online).
+- **Proporções 3D de Referência (escala base `1.00`, altura total `2.15 u` da sola dos pés ao topo do crânio, excluindo espigões de cabelo):**
+  - `hips` em `y = 1.04 u` (raiz de movimento vertical/inclinação do tronco).
+  - Pernas (`thighL/R` comprimento `0.42 u`, `shinL/R` comprimento `0.42 u`, `footL/R` altura `0.20 u`, largura `0.18 u`, comprimento `0.34 u`).
+  - Tronco (`torso`: largura `0.54 u`, altura `0.55 u`, profundidade `0.30 u` com faixa/cinto de 2 fitas traseiras animadas).
+  - Braços (`upperArmL/R` `0.32 u`, `forearmL/R` `0.30 u`, `fistL/R` esfera `r = 0.10 u` com bracelete/luva).
+  - Cabeça (`head`: esfera/elipsoide `r = 0.21 u` centrada em `y = 1.94 u`) com rosto anime em `THREE.CanvasTexture` (`128×128px`: sobrancelhas angulares determinadas, olhos expressivos, nariz/boca simples; quando transformado, íris pintadas/emissivas na cor da aura).
+  - **Cabelo Espetado (`hairGroup`):** `9` a `14` cones (`ConeGeometry` achatada/inclinada) com alturas entre `0.26 u` e `0.52 u`, dispostos radialmente acima/atrás da cabeça conforme o `hairStyle` de cada lutador (`spiky_open`, `spiky_tall`, `spiky_wild_back`, `spiky_sharp`, `spiky_crystal`, `spiky_titan`).
+  - **Acessorios específicos:** ombreiras de armadura (`vex`), colete aberto (`pyro`), cachecol ciano (`zen`), máscara facial + ombreiras de cristal (`glacius`), colar dourado + tronco `1.22×` mais largo (`brok`).
+- **Curvas de Animação Procedural (`updateVisuals`):** todas as rotações das articulações interpolam suavemente (`lerp` com fator `1 - Math.exp(-18 * dt)`) para a pose-alvo do estado atual (`idle` com respiração senoidal, `walk` ciclo de pernas/braços a `9 rad/s`, `crouch` `hips.y = 0.62`, `punch1/2/3` extensão alternada de braço + rotação de tronco, `kick/lowKick/airKick` extensão de perna a `80°–115°`, `guard` braços cruzados à frente do rosto, `charge` punhos cerrados junto às ancas + corpo a vibrar, `knockdown` corpo deitado em `y = 0.22`, `defeatedSit` sentado no chão em `y = 0.36` com pernas esticadas para a frente, tronco ligeiramente caído e 3 estrelinhas douradas a orbitar a cabeça).
+- **Regra de Lutadores Repetidos (*Mirror Match*):**
+  - Se `p1.fighterId === p2.fighterId`, o **Jogador 2** equipa automaticamente `altPalette` no traje/armadura, mantendo o estilo de cabelo da personagem.
 
-### 3.2 Zonas e Marcos com Coordenadas Exatas
-1. **Avenida das Palmeiras & Praia (`X ∈ [108, 180]`):**
-   - Marginal em `X = 108`, palmeiras ao longo de `X = 117`, faixa de areia jogável em `X ∈ [118, 150]`, mar azul-turquesa animado para `X > 150`.
-2. **Centro Financeiro / Downtown (`X ∈ [-30, 98], Z ∈ [-110, 30]`):**
-   - Arranha-céus coloridos (`altura 18–46` u) com fachadas iluminadas e faixas néon magenta/ciano.
-3. **Parque Central (`X ∈ [-110, -50], Z ∈ [-30, 30]`):**
-   - Relvado, caminhos em cruz, fonte central em `(-80, 0)` com anel luminoso, árvores baixas.
-4. **Marina & Porto (`X ∈ [-110, 98], Z ∈ [50, 110]`):**
-   - Contentores coloridos e armazéns baixos com largos corredores de condução.
-5. **Marcos Interativos (coordenadas exatas):**
-   - **Oficina Turbo (Paint & Spray):** `X = -32, Z = 0` (encostada à avenida `X = -40`, entrada aberta virada a Oeste para `X = -40`; zona de trigger `raio = 8` u; pórtico néon arco-íris + placa *"OFICINA TURBO"*).
-   - **Garagem Secreta:** `X = -108, Z = -72` (acesso direto pela avenida `X = -120`; arco verde néon; trigger `raio = 8` u).
-   - **Laboratório Tech:** `X = 36, Z = -108` (acesso direto pela avenida `Z = -120`; edifício branco/ciano; trigger `raio = 8` u).
-   - **3 Praças Pedonais (usadas no Nível 8):**
-     - Praça Norte: `X = 0, Z = -80` (abertura a Sul)
-     - Praça Centro: `X = 74, Z = 0` (abertura a Oeste)
-     - Praça Parque: `X = -80, Z = 0` (em volta da fonte)
-     - Cada praça tem pilares baixos à entrada com `blocksVehicles: true, blocksPedestrian: false` (abertura visual de `2.6` u) — bloqueiam veículos mas deixam a personagem a pé passar livremente.
-6. **Spawn Default (Modo Livre):** `X = -40, Z = 16`, virado a Norte (`angle = Math.PI`), no `vehicleId` guardado na Garagem.
+### 3.2 Transformação Automática "Super Guerreiro" (`Ki === 100`)
+- Sempre que o Ki de um lutador sobe de `< 100` para **`100.0`**:
+  1. `isTransformed` passa imediatamente a `true`.
+  2. Dispara onda de choque circular 3D na cor transformada + SFX `'transform'` + micro-vibração de câmara.
+  3. O material do cabelo muda para `hairTransformedHex` com `emissive` forte (`emissiveIntensity = 0.65`), os olhos brilham e acende-se a **Aura Flamejante 3D** contínua à volta do corpo.
+  4. Enquanto `isTransformed === true`, o lutador recebe **`+10%` de velocidade de movimento** e **`+10%` de dano nos golpes físicos e Esferas de Ki** (arredondado com `Math.round()`).
+  5. Ao executar o **Super Poder** (que consome os `100` de Ki), o lutador mantém o visual transformado até ao fim da animação do Super Poder e regressa depois à forma base (`isTransformed = false`).
 
-### 3.3 Rampas de Acrobacia (8 Rampas com Coordenadas Exatas)
-Cada rampa tem `length = 12`, `width = 7`, `height = 3.2`, textura quadriculada + setas néon:
-1. Praia Norte: `(128, -80)`, direção Sul `(0, 1)`
-2. Praia Sul: `(128, 60)`, direção Norte `(0, -1)`
-3. Parque Oeste: `(-80, -22)`, direção Este `(1, 0)`
-4. Parque Este: `(-64, 22)`, direção Oeste `(-1, 0)`
-5. Avenida Central Norte: `(-40, -80)`, direção Sul `(0, 1)`
-6. Avenida Central Sul: `(40, 80)`, direção Norte `(0, -1)`
-7. Marina Oeste: `(-80, 82)`, direção Este `(1, 0)`
-8. Marina Este: `(74, 82)`, direção Oeste `(-1, 0)`
+### 3.3 Tabela Detalhada dos 6 Lutadores e Mecânica Exata dos 6 Super Poderes
 
-### 3.4 Veículos Estacionados & Pickups de Nitro
-- **8 Veículos Estacionados (Modo Livre e missões com troca livre):**
-  - `coupe` em `(-40, -16)`, `moto` em `(108, -20)`, `buggy` em `(124, 10)`, `van` em `(-120, 15)`, `police` em `(40, -15)`, `truck` em `(-120, 85)`, `coupe` extra em `(40, 120)`, `moto` extra em `(-40, 120)`.
-- **8 Pickups de Nitro (raios néon giratórios no chão, raio `3.0` u, `+45` Nitro, respawn `12s`):**
-  - `(-40, -40)`, `(40, -40)`, `(108, -40)`, `(-120, 40)`, `(-40, 40)`, `(40, 40)`, `(108, 40)`, `(0, 120)`.
-
-### 3.5 Temas de Iluminação (Alternáveis em Tempo Real)
-1. **Pôr-do-Sol (`'sunset'`, default):** céu `#2d1654`, nevoeiro `#5b2a6e` (`near: 90, far: 300`), luz direcional `#ff9e5e` (`1.15`), hemisphere `#f472b6 / #1e1b4b` (`0.75`).
-2. **Dia (`'day'`):** céu `#38bdf8`, nevoeiro `#bae6fd` (`near: 110, far: 330`), luz direcional `#fffbeb` (`1.35`), hemisphere `#e0f2fe / #334155` (`0.85`).
-3. **Noite Néon (`'night'`):** céu `#060a18`, nevoeiro `#0f172a` (`near: 75, far: 260`), luz direcional `#60a5fa` (`0.55`), hemisphere `#312e81 / #020617` (`0.5`), emissivo de janelas/néon reforçado.
-
-### 3.6 Peões Cartoon
-- **28 peões** low-poly (cabeça, tronco colorido, braços e pernas animados) a caminhar ao longo dos passeios dos quarteirões (`offset = ±9.5` u do eixo das avenidas).
-- **Regra de desvio seguro:** quando qualquer veículo entra a `< 6.5` u de um peão, este executa um salto lateral (`y` parabólico de `1.2` u durante `0.45s`, braços erguidos) **em direção ao interior do quarteirão mais próximo** (nunca para o centro da estrada) e respeitando os `colliders` dos edifícios.
+| ID | Nome & Título | Escala | Vel. Base | Cabelo Base → Transformado (100% Ki) | Traje Principal (`palette`) | Traje Alternativo P2 (`altPalette`) | Super Poder (`100` Ki) — Especificação Mecânica Exata |
+| :--- | :--- | :---: | :---: | :--- | :--- | :--- | :--- |
+| `kairo` | **Kairo**<br>*Guerreiro Solar* | `1.00` | `6.8 u/s` | `spiky_open`:<br>`#111827` → **`#facc15`**<br>Aura: `#fde047` | Quimono `#1d4ed8`, interior/faixa `#f97316`, botas `#1e3a8a` | Quimono `#dc2626`, interior `#0f172a`, faixa `#38bdf8` | **Canhão Solar Kame:** Carrega `0.28s` junto à cintura; dispara feixe horizontal contínuo durante `0.55s` (`alcance 24 u`, centro `y = 1.15 u`, caixa vertical `y ∈ [0.60, 1.70]` — **dá para saltar por cima!**). Aplica **4 ticks de `7` dano** espaçados de `0.12s` (**`28` dano total**; se defendido: `2` dano × 4 = `8`). |
+| `vex` | **Vex**<br>*Príncipe Cósmico* | `0.98` | `7.1 u/s` | `spiky_tall`:<br>`#1e3a8a` → **`#22d3ee`**<br>Aura: `#38bdf8` | Armadura `#f8fafc`, ombreiras `#eab308`, fato `#1e293b` | Armadura `#1e1b4b`, ombreiras `#c084fc`, fato `#0f172a` | **Tempestade Galáctica:** Eleva-se a `y = 2.6 u` em `0.22s` e permanece suspenso `0.60s` (com *super armor* durante o disparo) lançando **6 esferas `#a855f7`** com intervalo de `0.08s` (`vel = 16 u/s`, raio `0.38 u`, ângulos descendentes entre `-25°` e `-55°` dirigidos ao rival). **`5` dano por esfera** (total até **`30` dano**). Após `0.60s`, cai com gravidade normal. |
+| `pyro` | **Pyro**<br>*Punho Vulcânico* | `1.02` | `7.0 u/s` | `spiky_wild_back`:<br>`#7f1d1d` → **`#ff4500`**<br>Aura: `#fb923c` | Colete `#18181b` + `#f59e0b`, calças `#b91c1c`, punhos `#f97316` | Colete `#f8fafc` + `#ef4444`, calças `#312e81`, punhos `#facc15` | **Impacto Meteoro:** Desaparece `0.14s` (invulnerável) e reaparece em `targetX = clamp(opp.x - opp.facing * 1.4, -10.8, 10.8)` (se `|targetX - opp.x| < 1.0` junto ao canto, reaparece no lado livre `clamp(opp.x + opp.facing * 1.4, -10.8, 10.8)` e vira-se para o rival). Executa gancho explosivo (`active 0.16s`, alcance `2.2 u`, **`29` dano**, lança o rival com `vx = facing * 6.5 u/s, vy = 11.5 u/s` em *knockdown*). |
+| `zen` | **Zen**<br>*Mestre Relâmpago* | `1.00` | `7.2 u/s` | `spiky_sharp`:<br>`#94a3b8` → **`#ffffff`**<br>Aura: `#22d3ee` | Traje `#0f172a`, linhas/cachecol `#06b6d4` | Traje `#3b0764`, linhas/cachecol `#34d399` | **Duplo Disco Trovão:** Dispara **2 discos rotativos elétricos com intervalo de `0.18s`** (`vel = 21 u/s`, raio `0.50 u`, alcance máximo `24 u` até `|x| > 13`): 1.º disco baixo a `y = 0.85 u` e 2.º disco alto a `y = 1.85 u` (este passa por cima de quem agachar). **`14` dano cada** (total **`28` dano**). |
+| `glacius` | **Glacius**<br>*Ninja Zero Absoluto* | `1.01` | `6.7 u/s` | `spiky_crystal`:<br>`#0369a1` → **`#67e8f9`**<br>Aura: `#38bdf8` | Túnica `#0284c7`/`#0f172a`, máscara azul, cristais gelo | Túnica `#4338ca`/`#090d16`, máscara `#e0f2fe`, cristais `#a5b4fc` | **Zero Absoluto:** Onda criogénica (`vel = 18 u/s`, raio `0.55 u`, centro `y = 1.05 u`, alcance `14 u`) que **anula/destrói Esferas de Ki normais** no caminho. Inflige **`16` dano** e, se não for defendida, **congela o rival durante `1.8s`** num prisma 3D de gelo (se atingido no ar `y > 0`, cai normalmente com gravidade já dentro do bloco de gelo até `y = 0`). |
+| `brok` | **Brok**<br>*Titã Esmeralda* | `1.14` | `6.1 u/s` | `spiky_titan`:<br>`#0f172a` → **`#4ade80`**<br>Aura: `#22c55e` | Tronco largo, colar `#fbbf24`, calças `#f1f5f9`, faixa `#9333ea` | Colar `#38bdf8`, calças `#1e293b`, faixa `#ef4444` | **Colisão Omega:** Envolve-se em esfera verde (`raio 1.5 u`, centro `y = 1.15 u`) e avança a `15 u/s` até `0.65s`, **destruindo Esferas de Ki normais** (contra outro Super Poder ocorre *trade* normal). **Ao atingir o adversário, a investida termina de imediato** detonando em onda sísmica (**`30` dano**, `vx = facing * 8.5 u/s, vy = 7.5 u/s`, *knockdown*). |
 
 ---
 
-## 4. Frota de Veículos, Personalização e Física Arcade (`vehicles.js`)
+## 4. Motor de Combate 2.5D, Golpes e "FINALIZA-O!" (`game.js`)
 
-### 4.1 Frota Jogável (7 Veículos)
+### 4.1 Espaço da Arena, Hurtboxes e Câmara Dinâmica
+- **Plano de combate 2.5D:** `Z = 0`, `X ∈ [-11.5, +11.5]`, `groundY = 0`.
+- **Posições iniciais em cada ronda:** Jogador 1 em `X = -4.5` (`facing = +1`), Jogador 2 em `X = +4.5` (`facing = -1`).
+- **Geometria exata de Hurtboxes (plano XY, centrada em `fighter.x`, base em `fighter.y`):**
+  - **Em pé:** largura `1.05 * scale` (`±0.525 * scale`), altura `2.15 * scale` (`[y, y + 2.15 * scale]`).
+  - **Agachado (`crouch`):** largura `1.10 * scale`, altura `1.25 * scale` (`[y, y + 1.25 * scale]`).
+- **Pushbox (colisão corpo-a-corpo):** raio horizontal `0.62 u`; os corpos não se atravessam no chão (exceto durante teletransporte de `Pyro` ou quando um lutador salta por cima com `|p1.y - p2.y| > 1.35 u`).
+- **Viragem automática:** sempre que `y === 0` e o lutador não está em frames ativos de ataque, `facing = (opponent.x >= self.x) ? 1 : -1`.
+- **Câmara 2.5D Inteligente:**
+  - `targetX = clamp((p1.x + p2.x) * 0.5, -6.5, 6.5)`, `targetY = 2.1 + Math.max(p1.y, p2.y) * 0.28`.
+  - `targetZ = clamp(8.2 + Math.abs(p1.x - p2.x) * 0.42, 8.6, 13.8)`; se `camera.aspect < 1.3`, multiplicar `targetZ` por `1.22` para nunca cortar um lutador em ecrãs estreitos ou verticais.
 
-| ID | Nome PT-PT | Vel. Máx. (u/s) | Acel. | Nitro (u/s) | Curva (rad/s) | Escudo | Raio Hitbox | `jumpMult` | `sandFactor` | Especial | Desbloqueio |
-| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- | :--- |
-| `coupe` | **Turbo Coupé** | 48 | 28 | 70 | 2.6 | 100 | 2.1 | 1.00 | 0.72 | Equilibrado | **Inicial (Garagem)** |
-| `moto` | **Moto Néon** | 54 | 36 | 78 | 3.3 | 75 | 1.4 | **1.28** | 0.72 | Inclina nas curvas (`±24°`), condutor visível | **Inicial (Garagem)** |
-| `buggy` | **Buggy da Praia** | 44 | 32 | 66 | 3.0 | 95 | 1.9 | **1.15** | **1.00** | Sem penalização na areia, condutor visível | **Inicial (Garagem)** |
-| `van` | **Furgão Expresso** | 38 | 22 | 56 | 2.2 | 130 | 2.3 | 0.90 | 0.72 | Resistente, ideal para entregas | **Inicial (Garagem)** |
-| `police` | **Patrulha da Cidade** | 52 | 31 | 74 | 2.7 | 125 | 2.2 | 1.00 | 0.72 | `H` faz **toggle** da sirene (luzes + som) | **Inicial (Garagem)** |
-| `truck` | **Camião Blindado 4x4** | 36 | 19 | 54 | 1.9 | 200 | 2.6 | 0.85 | 0.85 | `pushesProps: true` (empurra cones sem perder vel./dano) | **Inicial (Garagem)** |
-| `gold_supercar` | **Supercarro Dourado** | 60 | 40 | 88 | 3.0 | 150 | 2.1 | 1.10 | 0.72 | Dourado metálico, mais rápido do jogo | **Completar Nível 10** ou `unlockAll` |
+### 4.2 Movimento Híbrido, Input Buffer e Prioridade de Controlos
+- **Gravidade:** `g = -32 u/s²`.
+- **Input Buffer (`140 ms`):** qualquer ação discreta (`Soco`, `Pontapé`, `Saltar/Duplo Salto`, `Dash`, `Esfera de Ki`, `Super/Finalizar`) premida nos últimos `0.14s` antes do fim de um *recovery*, *hitstun* ou *blockstun* é guardada com timestamp e executada automaticamente no 1.º frame livre.
+- **Salto + Duplo Salto:**
+  - 1.º salto (`y === 0`): `vy = 12.8 u/s`, `jumpsUsed = 1`.
+  - 2.º salto (`y > 0` e `jumpsUsed === 1`): `vy = 11.2 u/s`, `jumpsUsed = 2`, anel de ar sob os pés + SFX `'doubleJump'`. Ao tocar no chão, `jumpsUsed = 0`.
+- **Impulso / Dash de Energia e Regra de Precedência com Defesa Baixa:**
+  - **Prioridade explícita:** se `crouch === true` (`↓`/`S` ou joystick `joyY > 0.45`) enquanto `🛡️ Defesa/Dash` é premido, executa sempre **Defesa Baixa** (nunca Dash!).
+  - Apenas quando `crouch === false` e há direção lateral (`|moveX| > 0.22`) ao premir `🛡️ Defesa/Dash` (ou duplo toque `←←`/`→→` em `<= 0.24s`), dispara o **Dash**: `vx = dir * 16.5 u/s` durante `0.20s` (`cooldown = 0.55s`), rasto luminoso e invulnerabilidade a Esferas de Ki normais nos primeiros `0.12s`.
 
-- **Regra explícita de desbloqueio:** os 6 veículos base estão **todos disponíveis na Garagem desde o início**. Apenas o `gold_supercar` (e a cor `Dourado Metálico`) estão bloqueados até concluir o Nível 10 (`unlockedLevel >= 11`) ou enquanto `unlockAll === true`.
+### 4.3 Tabela Exata de Golpes, Frame Timings, Hitstun, Blockstun e Ki
+- **HP:** inteiro `0..100` (arredondar qualquer multiplicador com `Math.round()`, mín. `1` em ataques normais/bloqueados fora de Morte Súbita).
+- **Ki:** `float` `0.0..100.0` (exibido na barra com `Math.floor(ki)`). Ronda 1 começa com `Ki = 25`; rondas seguintes começam com `Math.max(25, Math.round(previousKi * 0.5))`.
+- **Comeback Ki:** ao sofrer `damageApplied` de HP, o defensor ganha `damageApplied * 0.5` de Ki.
 
-### 4.2 Cores da Garagem e Luzes Underglow (Hex Exatos)
-- **8 Cores de Carroçaria:**
-  1. Rosa Néon (`#ec4899`) — default
-  2. Ciano Elétrico (`#22d3ee`)
-  3. Amarelo Turbo (`#facc15`)
-  4. Vermelho Fogo (`#ef4444`)
-  5. Verde Lima (`#84cc16`)
-  6. Roxo Vice (`#a855f7`)
-  7. Branco Pérola (`#f8fafc`)
-  8. Dourado Metálico (`#fbbf24`, `metalness: 0.75, roughness: 0.25`) — bloqueado até Nível 10 concluído ou `unlockAll`.
-- **6 Modos de Underglow:**
-  1. Desligado (`null`)
-  2. Ciano (`#22d3ee`) — default
-  3. Magenta (`#ec4899`)
-  4. Verde Lima (`#84cc16`)
-  5. Amarelo (`#facc15`)
-  6. Arco-Íris (`'rainbow'` — cicla `THREE.Color.setHSL((t * 0.25) % 1, 1, 0.55)` a cada frame).
+| Ação | Comando | Startup / Active / Recovery | Alcance / Geometria | Dano Base | Hitstun / Blockstun | Ki | Regras Especiais |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
+| **Soco 1 (Jab)** | `👊` (em pé, 1.º) | `0.07s / 0.10s / 0.14s` | `1.75 u` (`y + 1.35`) | `6` | `0.24s` / `0.16s` | `+8` | Encadeia garantidamente para `Soco 2` se premido até `0.42s`. |
+| **Soco 2 (Cruzado)** | `👊` (em pé, 2.º) | `0.08s / 0.11s / 0.16s` | `1.85 u` (`y + 1.35`) | `7` | `0.26s` / `0.18s` | `+9` | Encadeia garantidamente para `Soco 3` se premido até `0.42s`. |
+| **Soco 3 (Gancho)** | `👊` (em pé, 3.º) | `0.10s / 0.12s / 0.24s` | `2.00 u` (`y + 1.40`) | `10` | `0.34s` / `0.22s` | `+12` | *Knockback* `4.8 u/s` com faísca forte. |
+| **Soco Baixo** | `↓ + 👊` (agachado) | `0.06s / 0.09s / 0.12s` | `1.65 u` (`y + 0.75`) | `5` | `0.20s` / `0.14s` | `+6` | Golpe rápido agachado (`lowHit: false`, sem combo 3x). |
+| **Soco Aéreo** | `👊` (no ar `y > 0`) | `0.07s / 0.16s / 0.12s` | `1.80 u` (`y + 1.10`) | `8` | `0.26s` / `0.16s` | `+8` | Mantém a trajetória de salto sem mergulho. |
+| **Pontapé Circular** | `🦵` (em pé) | `0.12s / 0.14s / 0.24s` | `2.35 u` (`y + 1.20`) | `12` | `0.36s` / `0.24s` | `+12` | Forte alcance horizontal (`knockback = 6.2 u/s`). |
+| **Rasteira** | `↓ + 🦵` (agachado) | `0.11s / 0.14s / 0.26s` | `2.45 u` (`y + 0.35`) | `10` | *Knockdown* `0.45s` / `0.22s` | `+10` | `lowHit: true`: só bloqueável com Defesa Baixa (`↓ + 🛡️`). Após *knockdown*, o alvo levanta-se com **`0.35s` de invulnerabilidade de wake-up**. |
+| **Pontapé Voador** | `🦵` (no ar `y > 0`) | `0.08s / 0.22s / 0.14s` | `2.10 u` (`y + 0.85`) | `11` | `0.32s` / `0.20s` | `+10` | Mergulho diagonal (`vx = facing * 9.5, vy = -4.5`). |
+| **Esfera de Ki** | `✨` (toque `< 0.22s`) | `0.12s` disp. / `0.18s` rec. | Projétil `15 u/s`, `y = 1.15 u`, `r = 0.38 u` | `9` | `0.24s` / `0.16s` | **`-20`** | Atinge em pé e agachado (salta-se por cima ou defende-se). Colisão entre 2 Esferas opostas anula ambas numa explosão! |
+| **Carregar Aura** | `✨` (segurar `>= 0.22s`) | Contínuo (cancela em `0s`) | — | — | — | **`+34 / s`** | Apenas no chão; acende aura + partículas + `setChargeSound(slot, true, ki/100)`. |
+| **Defesa** | `🛡️` (sem Dash) | Instantâneo | Frontal | — | — | `+4` ao bloquear | Reduz **80% do dano** (`Math.max(1, Math.round(d * 0.2))`, exceto na Morte Súbita onde reduz a **`0`**), anula *knockdown* e impede congelamento. |
+| **Super Poder** | `⚡` (`Ki === 100`) | *Super Flash* `0.32s` + exec. | Ver Secção 3.3 | `16–30` | `0.45s` (ou *knockdown* `0.55s` + `0.35s` wake-up) / `0.26s` | **`-100`** | `Glacius`: `16` dano + congela `1.8s`; restantes 5 lutadores: `28–30` dano total. |
 
-### 4.3 Física Arcade Detalhada
-- **Conversão Velocímetro HUD:** `kmh = Math.round(Math.abs(vehicle.speed) * 3.0)` (ex.: `48 u/s → 144 km/h`; `88 u/s → 264 km/h`).
-- **Aceleração / Travagem / Atrito:**
-  - Velocidade máxima efetiva: `(nitroActive ? spec.nitro : spec.maxSpeed) * (onSand ? spec.sandFactor : 1.0)`.
-  - Marcha-atrás máxima: `-0.42 * spec.maxSpeed`.
-  - Travão ativo (input oposto ao movimento): desaceleração `45 u/s²`.
-  - Atrito natural (sem acelerar): desaceleração `18 u/s²`.
-- **Direção e Drift:**
-  - Viragem proporcional a `Math.min(1, Math.abs(speed) / 8)` (inverte o sinal em marcha-atrás).
-  - Drift (`Espaço` enquanto `speed > 10`): multiplica taxa de curva por `1.35`, aplica leve arrasto (`speed *= 1 - 0.35 * dt`), gera faíscas subtis e carrega `+10 / s` de Nitro.
-- **Nitro (`Shift` / botão Turbo):**
-  - Barra `0..100`. Consumo ativo: `28 / s`. Regeneração passiva (sem uso): `12 / s`.
-  - Ativo enquanto premido e `nitro > 2` (desliga ao atingir `0`; volta a ativar assim que `nitro >= 8`).
-  - Partículas de chama no escape + aumento suave do `camera.fov` de `60°` para `68°`.
-- **Gravidade e Rampas:**
-  - Gravidade: `g = -34 u/s²`.
-  - Ao entrar na caixa OBB de uma rampa (`length: 12, width: 7`) pela frente (`dot(moveDir, rampDir) > 0.5`), a altura `y` acompanha a inclinação linear (`0 → 3.2`). Ao sair pela extremidade alta com `speed > 12`, lança com `vy = Math.min(24, speed * 0.38) * spec.jumpMult`.
-  - Bater na rampa de lado ou por trás (`dot <= 0.5` e `y < 1.2`) funciona como colisão AABB normal.
-  - Se `airtime >= 0.65s` ao tocar no chão: adiciona `+25` Nitro, toca SFX `'jump'` e mostra banner `"🌟 SALTO INCRÍVEL!"`.
-- **Colisões e Tabela de Dano ao Escudo:**
-  - **Hitbox dos veículos:** círculo no plano XZ (`spec.radius`).
-  - **Edifícios / Limites (AABB):** resolução separada no eixo `X` e depois no eixo `Z` para deslizar suavemente sem prender. Se impacto frontal com `|speed| > 22`: dano `Math.round(Math.min(15, (|speed| - 20) * 0.45))` (mín. `5`, máx. `15`, cooldown `0.6s`), faíscas e recuo elástico (`speed *= -0.25`).
-  - **Veículo ↔ Veículo (trânsito / polícia):** separação circular + impulso elástico; se `relSpeed > 14`, dano `6` (cooldown `0.8s`).
-  - **Cones / Barreiras:** no `truck` (`pushesProps: true`) empurra o cone sem perda de velocidade e `0` dano; nos restantes veículos `speed *= 0.65`, dano `5` (cooldown `0.6s`) e o cone é derrubado.
-  - **Mega-Camião Boss (Nível 10):** se o jogador colidir **com Nitro ativo** (`empCooldown <= 0`), o jogador sofre `0` dano, o Boss perde `1` HP (`empCooldown = 1.2s`), pisca a ciano e toca SFX `'emp'`. Se colidir **sem Nitro**, o jogador sofre `12` de dano (cooldown `1.0s`).
-- **Quando `shield <= 0`:**
-  - **Modo Livre:** pausa breve de `1.2s` com faíscas e banner `"🔧 Reparação Expresso na Oficina!"`, reposiciona veículo em `(-40, 0)` (frente à Oficina) com `shield = maxShield` e `wantedStars = 0`.
-  - **Em Missão:** transita para estado `FAILED` com título `"🔧 Escudo Esgotado!"` e botões **"🔄 Tentar de Novo"** e **"📋 Escolher Nível"**.
+- **Regra anti-loop de Congelamento (`Glacius`):** dura `1.8s`. O 1.º golpe recebido enquanto congelado causa `Math.round(dano * 1.25)`, **estilhaça imediatamente o bloco de gelo** (`SFX 'iceShatter'`), liberta o alvo e aplica imunidade a novo congelamento por `4.0s`.
 
-### 4.4 Personagem a Pé e Controlos Direcionais
-- Velocidade: `11 u/s` a andar, `17 u/s` a correr (`Shift`), salto vertical `vy = 13` (`Espaço`), gravidade `-34 u/s²`, raio hitbox `0.65` u.
-- **Esquema único de movimento a pé (consistente em PC e Mobile):**
-  - **Em 3.ª Pessoa (Perto / Longe):** `W/S/A/D` (ou joystick X/Y) movem a personagem **relativamente à orientação horizontal da câmara**; a personagem roda automaticamente para encarar a direção do vetor de movimento (sem tank controls).
-  - **Em Vista Aérea Clássica (fixa a Norte):** `W/↑` = Norte (`-Z`), `S/↓` = Sul (`+Z`), `A/←` = Oeste (`-X`), `D/→` = Este (`+X`).
-- **Entrar / Sair de Veículos (`E` ou botão tátil):**
-  - A pé: entra no veículo acessível mais próximo dentro de `5.5` u.
-  - A conduzir: trava o veículo e testa 4 posições de saída a `radius + 1.4` u (esquerda, direita, trás, frente) contra `city.colliders`; escolhe a primeira livre (fallback: `findNearestRoadPoint`).
+### 4.4 Estrutura de Rondas, Morte Súbita e "FINALIZA-O!"
+- **Formato:** Melhor de 3 rondas (**2 vitórias** vencem o combate). Relógio: **`60` segundos** por ronda.
+- **Início de ronda (`1.6s`):** anúncio `"RONDA 1"` / `"RONDA 2"` / `"RONDA FINAL"` (`0.9s`) → `"LUTAR!"` (`0.7s`).
+- **Fim por Tempo (`timer === 0`):** vence quem tiver maior `HP`.
+  - Se `p1.hp === p2.hp` e ainda não estiver `1–1`: ambos ganham `+1` ronda.
+  - Se `p1.hp === p2.hp` já em **`1–1`**: entra em **Morte Súbita (`15s`)**:
+    1. Reposiciona ambos em `X = ±4.5`, define **`p1.hp = 1` e `p2.hp = 1`** (mantém Ki atual) e mostra banner `"⚡ MORTE SÚBITA! Próximo golpe limpo decide!"`.
+    2. Durante a Morte Súbita, **golpes bloqueados causam `0` de dano** (apenas um golpe não defendido vence!).
+    3. Quando um jogador acerta o golpe decisivo (e sendo vencedor humano), **dispara normalmente o momento `"FINALIZA-O!"`**. Se os `15s` esgotarem sem golpe decisivo, vence `J1` por desempate técnico (K.O. normal).
+- **Momento "FINALIZA-O!" (na ronda que dá a 2.ª vitória a um jogador humano):**
+  - **Nota sobre a IA (CPU):** quando o **CPU** vence a ronda decisiva contra o jogador humano, **NÃO** abre a janela `"FINALIZA-O!"` (termina em K.O. amigável direto para evitar frustração a crianças de 8 anos).
+  - Quando um **jogador humano** (em Solo, 2J Local ou Online) reduz o adversário a `HP <= 0` na ronda decisiva:
+    1. O derrotado fica em `HP = 1` no estado **`DIZZY`** em pé (`y = 0`) com **3 estrelinhas douradas 3D** a rodar sobre a cabeça durante **`4.5` segundos**.
+    2. Surge o letreiro gigante flamejante **`⚡ FINALIZA-O! ⚡`** (`SFX 'finishHim'`), e o botão **`💥 FINALIZAR!`** fica imediatamente ativo para o vencedor (independentemente do seu Ki atual).
+    3. **Como ativar:** o vencedor prime o seu botão/tecla de **Super Poder / Finalizar** definido na **Tabela 8.2** (ou o botão tátil **`💥 FINALIZAR!`**).
+    4. **Execução à distância:** funciona de **qualquer posição na arena** — se `|winner.x - loser.x| > 3.2 u`, o vencedor executa primeiro um teletransporte/dash cinematográfico automático (`0.25s`) até `2.6 u` do rival antes de disparar o golpe final!
+    5. **Sequência `FINISHER` (`2.6s`):** câmara aproxima-se, o vencedor liberta uma versão gigante da sua energia assinatura (`SFX 'finisherExplosion'`), e o derrotado voa num arco alto até ao céu (`vx = -facing * 14, vy = 22`) desaparecendo num brilho de estrela de 4 pontas com o letreiro **`🌟 SUPER K.O. ÉPICO! 🌟`**.
+    6. **Fallback sem bloqueio:** se o vencedor der um golpe normal durante `DIZZY` ou se os `4.5s` esgotarem, o derrotado cai no tapete (`"🏆 VITÓRIA!"`) e transita para `MATCH_OVER`.
 
 ---
 
-## 5. Sistemas Principais
+## 5. As 3 Arenas 3D (`arenas.js`)
 
-### 5.1 Polícia Humana Cartoon e Nível de Alerta (0–3 ⭐)
-- **Visual:** Carros `police` brancos/azuis com barra de sirene rotativa vermelha/azul e agente cartoon visível com boné azul (zero armas).
-- **Spawn e Velocidades:**
-  - Patrulhas fazem spawn num nó de estrada (`roadNodes`) entre `55` e `85` u do jogador.
-  - `1 ⭐`: 1 patrulha (`maxSpeed = 38 u/s`).
-  - `2 ⭐`: 2 patrulhas (`maxSpeed = 45 u/s`).
-  - `3 ⭐`: 3 patrulhas (`maxSpeed = 52 u/s`).
-- **Gatilho em Modo Livre:** `3` colisões fortes com veículos/patrulhas num intervalo de `15s` → `1 ⭐`; mais `3` colisões → `2 ⭐`; mais `3` → `3 ⭐`.
-- **Captura ("🚨 MULTA DE VELOCIDADE!"):**
-  - Jogador em veículo: se qualquer patrulha ficar a `< 4.8` u enquanto `|player.speed| < 6 u/s` durante `2.2s` contínuos.
-  - Jogador a pé: patrulha persegue até `< 5.0` u (respeitando pilares das praças pedonais); se ficar a `< 5.0` u do jogador a pé durante `2.0s` contínuos.
-  - Consequência: SFX `'ticket'`; em Modo Livre limpa estrelas e reposiciona na Oficina; em Missão abre ecrã `FAILED` com `"🚨 Multa de Velocidade!"` e botão **"🔄 Tentar de Novo"**.
-- **Limpar Estrelas:**
-  1. Entrar na **Oficina Turbo** (exceto restrições explícitas dos Níveis 6 e 9).
-  2. Em Modo Livre: manter-se a `> 85` u de todas as patrulhas durante `15s`.
-
-### 5.2 Regra Única da Oficina Turbo (Paint & Spray) e Garagem
-- **Ao entrar na zona da Oficina Turbo (`X = -32, Z = 0, raio = 8`):**
-  1. Se `wantedStars > 0` (em Modo Livre ou após 3/3 checkpoints no Nível 6): **repara 100% do escudo, pinta automaticamente o veículo com nova cor néon, limpa as estrelas** e dispara efeito visual + SFX `'paint'` (sem abrir modal).
-  2. Se `wantedStars === 0` em Modo Livre: repara 100% do escudo e exibe um botão contextual não-intrusivo **"🎨 Abrir Garagem (`G`)"** enquanto o jogador permanecer na zona (nunca força a abertura do modal ao passar).
-  3. Nos Níveis 6 (antes de `3/3`) e 9: repara o escudo a 100%, mas **não** limpa as estrelas e mostra aviso breve explicativo.
-- **Preview 3D da Garagem:** ao abrir a Garagem (do Menu Principal, Pausa ou Oficina), o jogo entra no estado `GARAGE`: coloca o veículo selecionado em exposição numa avenida livre (`X = -40, Z = 22`), orbita a câmara suavemente à volta (`dist = 8.4, y = 2.9`, `lookAt y = -0.35`) deixando o veículo e o *underglow* totalmente visíveis acima do painel compacto, e aplica em tempo real qualquer troca de veículo, cor ou *underglow*.
-- **Otimização & Game Feel:** palmeiras e pilares das praças agrupados em `THREE.InstancedMesh` (redução de ~500 *draw calls* para 3), minimapa 2D atualizado a 20 Hz, *screen-shake* suave em impactos/saltos/EMP, rasto néon em *drift*, ocultação automática do condutor da `Moto Néon`/`Buggy` quando estacionados, e registo de recorde de salto (`bestAirtime`) em `localStorage`.
-
-### 5.3 Rádio no Carro e Síntese de Áudio (`audio.js`)
-- **Mistura de Volumes (GainNodes):** `masterGain = 0.7`, `musicGain = 0.22`, `engineGain = 0.12`, `sfxGain = 0.45`.
-- **Sequenciador Musical (16 passos, Web Audio API):**
-  - **Estação 0 — `📻 Vice Synthwave` (112 BPM, passo = `134ms`):**
-    - Baixo (`sawtooth` → lowpass `420Hz`, gain `0.35`): padrão 16 passos em Lá menor (`A2, A2, A2, A2, F2, F2, F2, F2, C3, C3, C3, C3, G2, G2, G2, G2`).
-    - Arpejo (`triangle`, gain `0.22`): `[A3, C4, E4, A4, F3, A3, C4, F4, C4, E4, G4, C5, G3, B3, D4, G4]`.
-    - Bateria: kick (`sine` 130→40Hz nos passos `0, 4, 8, 12`) + snare (ruído filtrado nos passos `4, 12`).
-  - **Estação 1 — `📻 Pop Arcade` (126 BPM, passo = `119ms`):**
-    - Melodia (`square` → lowpass `1800Hz`, gain `0.18`): padrão alegre em Dó maior (`C4, E4, G4, C5, A4, G4, E4, G4, F4, A4, G4, E4, D4, F4, E4, D4`).
-    - Baixo (`triangle`, gain `0.32`): `C3, C3, G2, G2, A2, A2, E2, E2, F2, F2, C3, C3, G2, G2, G2, B2`.
-    - Hi-hat curto (ruído highpass `7000Hz`) nos passos ímpares.
-  - **Estação 2 — `🔇 Silêncio`:** desliga música, mantém motor e SFX.
-- **Motor:** oscilador contínuo (`sawtooth` + lowpass `320Hz`), frequência base `55Hz` (carros) ou `95Hz` (mota) subindo até `185Hz` / `290Hz` com a velocidade.
-
-### 5.4 Câmaras (`C` ou botão HUD)
-1. **3.ª Pessoa Perto (`cameraMode = 0`, default):** atrás `11` u, altura `4.8` u (a pé: atrás `7.5` u, altura `3.6` u); `lerp` suave `1 - Math.exp(-7 * dt)`.
-2. **3.ª Pessoa Longe (`cameraMode = 1`):** atrás `17` u, altura `8.0` u (a pé: `11` u, altura `5.5` u).
-3. **Vista Aérea Clássica (`cameraMode = 2`):** câmara fixa orientada a Norte (`Z` deslocado `+10` u para ligeira perspetiva 3D), altura dinâmica `34 + Math.abs(speed) * 0.35` u.
+1. **`temple` — Templo Celeste:** plataforma circular (`raio 15 u`, espessura `1.2 u`) de mármore branco/dourado (`y = 0`), 6 pilares greco-orientais em arco atrás (`Z = -6.5`), nuvens volumétricas a deslizar em `y ∈ [-4, -1]`, céu gradiente `#1e1b4b → #f59e0b` e 4 esferas luminosas douradas a flutuar lentamente.
+2. **`volcano` — Planeta Vulcão:** plataforma basáltica escura (`#1c1917`) com fissuras emissivas `#ea580c`, plano de lava ondulante em `y = -2.8`, rochas vulcânicas e cristais laranja em `Z = -8`, céu `#1a0b2e` com clarões periódicos de relâmpago (a cada `5–9s`).
+3. **`neon_ring` — Torneio Néon:** ringue oficial (`26 × 10 u`) com tatami escuro polido e linhas emissivas `#22d3ee`/`#ec4899`, 4 postes de canto com feixes de holofote móveis, pórtico traseiro luminoso `"VICE KOMBAT"` e 24 silhuetas estilizadas nas bancadas (`Z = -7.5`) que saltam com amplitude duplicada durante combos e transformações.
 
 ---
 
-## 6. Os 10 Níveis da Campanha + Modo Livre (`missions.js`)
+## 6. Multiplayer Online P2P — PeerJS / WebRTC (`net.js`)
 
-### Regra Geral de Estrelas (Níveis 1–6 e 8–10)
-- **3 ⭐:** concluir com `≥ 40%` do tempo restante.
-- **2 ⭐:** concluir com `≥ 15%` do tempo restante.
-- **1 ⭐:** concluir antes do tempo esgotar.
-- **Exceção explícita (Nível 7 — Corrida sem temporizador):** **1.º lugar = 3 ⭐**, **2.º lugar = 2 ⭐**; 3.º ou 4.º lugar não conclui (ecrã amigável *"Quase! Fica no Top 2 para avançar!"*).
+### 6.1 Inicialização PeerJS
+- Usa o **servidor cloud público oficial do PeerJS (`0.peerjs.com`) por omissão** (não especificar `host`/`port` custom), configurando servidores STUN públicos:
+  ```js
+  const peerOpts = {
+    debug: 1,
+    config: {
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' }
+      ]
+    }
+  };
+  ```
 
-### Tabela Detalhada dos 10 Níveis
+### 6.2 Modo 1 — Arenas Abertas de 1 Clique (Auto-Matchmaking com Concorrência Segura)
+As 4 salas fixas no menu Online: `kame` (**🔵 Sala Kame**), `meteoro` (**🔴 Sala Meteoro**), `relampago` (**⚡ Sala Relâmpago**), `galaxia` (**🟣 Sala Galáxia**).
 
-| # | Título | Início | Trânsito | Objetivo & Condições Exatas | Tempo |
-| :---: | :--- | :--- | :---: | :--- | :---: |
-| **1** | **Carta de Condução Turbo** | A pé em `(-40, 26)` ao lado de `coupe` em `(-40, 20)` | 6 | 1) Entrar no `coupe` (`E`); 2) Passar sequencialmente por **6 arcos néon** (`raio = 7` u) ao longo de `X = -40` e `X = 108`; 3) Entrar na **Oficina Turbo** (`raio = 8` u) com `|speed| <= 8 u/s` durante `0.4s`. | 120s |
-| **2** | **Entrega Expresso de Pizzas Néon** | `van` em `(-40, 16)` | 6 | Entregar **4 caixas** sequencialmente (Praia `(124, -40)`, Parque `(-80, -40)`, Centro `(40, -80)`, Marina `(40, 80)`) entrando em cada anel (`raio = 7.5` u) com `|speed| <= 14 u/s`. | 130s |
-| **3** | **Saltos de Cinema** | `moto` em `(108, -100)` | 0 | **Ordem livre:** saltar **5 rampas** marcadas (rampas 1, 2, 3, 5 e 7) e apanhar as **5 estrelas no ar** (`y = 5.5` u acima da ponta de cada rampa, `raio de recolha = 4.0` u). Se falhar uma estrela, pode repetir a rampa sem penalização. | 140s |
-| **4** | **Colecionador da Garagem** | A pé na Garagem `(-108, -68)` com `coupe` de apoio em `(-108, -60)` | 6 | **Ordem livre:** localizar 3 veículos especiais (`buggy` em `(124, 10)`, `moto` em `(40, -100)`, `truck` em `(74, 100)`), entrar em cada um e conduzi-lo até à zona da **Garagem Secreta** (`raio = 8` u). | 180s |
-| **5** | **Perseguição ao Furgão Fugitivo** | `coupe` em `(-40, -40)` | 6 | Um `van` autónomo percorre as avenidas (`34 u/s`). Dar-lhe **3 toques com Nitro ativo** (`empCooldown = 1.2s`) para recuperar o Troféu da Cidade. | 135s |
-| **6** | **Operação Camuflagem** | `coupe` em `(40, 80)` | 6 | Começa com `2 ⭐` (2 patrulhas). Passar sequencialmente por **3 checkpoints** de fuga (`(108, 40)`, `(108, -80)`, `(-120, -40)`) e depois entrar na **Oficina Turbo** para pintar e limpar as estrelas. Entrar na Oficina antes de `3/3` repara o escudo mas avisa `"Passa primeiro pelos 3 checkpoints!"`. | 120s |
-| **7** | **Grande Corrida da Marginal** | Veículo equipado na Garagem em `(108, 100)` | 0 | Corrida contra **3 rivais** (`coupe` Verde, Amarelo, Vermelho) num circuito de **12 checkpoints** pela Marginal e Centro. Rivais usam velocidade adaptada (`0.86x / 0.92x / 0.97x` da `maxSpeed` do jogador + rubber-banding `±10%`). Terminar no **Top 2** vence (`1.º = 3 ⭐`, `2.º = 2 ⭐`). | Sem limite |
-| **8** | **Resgate dos Drones** | `buggy` em `(36, -96)` | 6 | Conduzir até às **3 praças pedonais**, **sair do veículo (`E`)** para entrar entre os pilares (`blocksVehicles: true, blocksPedestrian: false`), apanhar **6 mini-drones** (2 por praça, `raio = 2.5` u) e regressar ao **Laboratório Tech** (`raio = 8` u). | 165s |
-| **9** | **Comboio Blindado** | `truck` em `(36, -96)` | 0 | Levar o Núcleo de Energia do Laboratório até à Marina passando por **5 checkpoints** com `2 ⭐` (2 patrulhas ativas) e `10` cones/barreiras na estrada (o `truck` empurra-os sem dano!). A Oficina Turbo repara o escudo mas não limpa as estrelas até entregar na Marina. | 130s |
-| **10** | **Grande Final: Mega-Camião Rebelde** | Veículo equipado na Garagem em `(-40, 80)` (briefing sugere `coupe` ou `moto`) | 0 | O **Mega-Camião Boss** (`5.5×4.2×11` u, `radius = 3.6`, `32 u/s`) circula pelo anel central (`X ∈ {-40, 40}, Z ∈ {-40, 40}`), larga 1 cone a cada `2.5s` (máx. `12` ativos) e tem barra de HP no HUD (`5/5`). Dar **5 toques com Nitro ativo** (`empCooldown = 1.2s`) para vencer, abrir ecrã **"🏆 LENDA DE VICE NEON!"** e desbloquear o **Supercarro Dourado**! | 160s |
+**Algoritmo exato ao clicar numa Sala Aberta (`slug`):**
+1. Começar em `slot = 1` (`MAX_SLOTS = 5`), `retriedCurrentSlot = false`. ID de anfitrião: `hostPeerId = 'vk-v1-open-' + slug + '-' + slot`.
+2. Registar `peer = new Peer(hostPeerId, peerOpts)`:
+   - **Caso A (`'open'` — ID livre):** assume papel **`host` (J1)** e aguarda ligação. Na 1.ª `conn`, responde `{ type: 'WELCOME', roomSlug: slug, slot }` e rejeita qualquer ligação adicional com `{ type: 'ROOM_BUSY' }` antes de a fechar.
+   - **Caso B (erro `'unavailable-id'` — já existe Host neste `slot`):** destrói a instância falha, cria `peer = new Peer(undefined, peerOpts)` e liga `peer.connect(hostPeerId, { reliable: true })` com `timeout = 3500ms`:
+     - Se receber `{ type: 'WELCOME' }`: ligado como **`guest` (J2)**!
+     - **Mitigação de corrida (2 amigos clicam no mesmo instante):** se falhar imediatamente com `'peer-unavailable'` e `!retriedCurrentSlot`, marcar `retriedCurrentSlot = true` e tentar novamente o mesmo `slot` após um atraso aleatório entre **`350ms` e `700ms`**.
+     - Se receber `{ type: 'ROOM_BUSY' }`, expirar o timeout de `3500ms`, ou falhar após o retry: resetar `retriedCurrentSlot = false`, incrementar `slot++` (até `5`) e repetir passo 2. Se todos os 5 slots estiverem ocupados, mostrar aviso em PT-PT sugerindo outra sala ou Código Privado.
 
-### Modo Livre (Free Roam)
-- Sempre acessível no Menu Principal; `8` carros de trânsito ambiente, `28` peões, `8` veículos estacionados, rampas ativas, Oficina Turbo e polícia opcional por colisões repetidas.
+### 6.3 Modo 2 — Sala Privada por Código de 4 Dígitos
+- **Criar Sala Privada (`Host`):** gera código `1000..9999` e regista `new Peer('vk-v1-priv-' + code, peerOpts)` (se `'unavailable-id'`, gera novo código, máx. 5 tentativas). Exibe os 4 dígitos gigantes + botão **"📋 Copiar Código"**.
+- **Entrar com Código (`Guest`):** exibe **Teclado Numérico integrado no ecrã** (`0–9`, `⌫`, `✔ Entrar`) sem depender do teclado do sistema. Liga a `'vk-v1-priv-' + code` com timeout `6000ms`.
+
+### 6.4 Protocolo JSON Completo, Deduplicação de Eventos e Desforra
+Todas as mensagens são validadas em `try/catch` (`typeof msg === 'object' && msg !== null`):
+1. **`PING` / `PONG`** (a cada `2.0s`): calcula `pingMs` e atualiza o badge (`🟢 <80ms`, `🟡 80–160ms`, `🔴 >160ms`).
+2. **`SELECT_UPDATE`:** `{ type: 'SELECT_UPDATE', fighterId, ready, arenaId }` (`arenaId` aplicado apenas se vindo do `host`). Quando `p1Ready && p2Ready`, o Host envia `{ type: 'START_MATCH', p1FighterId, p2FighterId, arenaId }`.
+3. **`GUEST_INPUT` (enviado pelo Guest a até `60 Hz` ou em qualquer mudança de input):**
+   ```json
+   {
+     "type": "GUEST_INPUT",
+     "moveX": -1,
+     "crouch": false,
+     "guard": false,
+     "chargeHold": false,
+     "dashDir": 1,
+     "seqJump": 4,
+     "seqPunch": 12,
+     "seqKick": 3,
+     "seqKiTap": 2,
+     "seqDash": 1,
+     "seqSuper": 0
+   }
+   ```
+   *(Os 6 contadores monotónicos `seqJump`, `seqPunch`, `seqKick`, `seqKiTap`, `seqDash` [acompanhado de `dashDir: -1 | 1`] e `seqSuper` garantem que nenhum toque rápido se perde na rede).*
+4. **`HOST_STATE` (enviado pelo Host a `30 Hz` / `33ms` + imediatamente em eventos críticos):**
+   ```json
+   {
+     "type": "HOST_STATE",
+     "tick": 420,
+     "phase": "FIGHTING",
+     "phaseTimer": 0,
+     "round": 1,
+     "roundTimer": 52.4,
+     "suddenDeath": false,
+     "p1Wins": 0,
+     "p2Wins": 1,
+     "sessionWins": { "p1": 2, "p2": 1 },
+     "p1": {
+       "x": -3.2, "y": 0, "vx": 0, "vy": 0, "facing": 1,
+       "hp": 74, "ki": 100, "anim": "punch2", "animT": 0.09,
+       "isTransformed": true, "isFrozen": false, "isDizzy": false,
+       "isCharging": false, "isGuarding": false, "wakeUpInvuln": 0
+     },
+     "p2": { "...": "mesmo schema de p1" },
+     "projectiles": [
+       { "id": 17, "owner": "p1", "kind": "ki_orb", "x": 0.4, "y": 1.15, "vx": 15, "vy": 0, "radius": 0.38, "color": "#facc15" }
+     ],
+     "events": [
+       { "eventId": 91, "kind": "hit", "slot": "p2", "x": 2.1, "y": 1.2, "color": "#facc15", "heavy": true }
+     ]
+   }
+   ```
+   - **Tipos de `events[].kind` suportados para paridade audiovisual total no Guest:** `'hit'`, `'block'`, `'jump'`, `'doubleJump'`, `'dash'`, `'transform'`, `'superFlash'`, `'beam'`, `'teleport'`, `'freeze'`, `'iceShatter'`, `'dizzy'`, `'finisher'`, `'ko'`, `'roundAnnounce'`.
+   - **Deduplicação no Guest:** o Host mantém `nextEventId++` e inclui cada evento nos últimos `3` pacotes `HOST_STATE` (redundância contra atrasos); o Guest guarda `lastProcessedEventId` e executa apenas eventos com `ev.eventId > lastProcessedEventId`.
+   - **Interpolação no Guest:** aplica `lerp(..., 0.48)` em `x, y` dos lutadores e projéteis entre snapshots para correr a `60 FPS` suaves.
+5. **`REACTION`:** `{ type: 'REACTION', key }` — aceite **exclusivamente** se `key ∈ ['gg', 'wow', 'rematch']`.
+6. **`POST_MATCH_CMD` (Desforra em 1 clique por jogador & Trocar Lutador sem desligar):**
+   - Schema: `{ type: 'POST_MATCH_CMD', action: 'rematch' | 'reselect' }`.
+   - **`rematch`:** cada jogador clica 1 vez em **`🥊 Desforra`**. O primeiro a clicar vê *"⏳ À espera do amigo..."* e o outro vê *"⚡ O teu amigo quer desforra!"*; assim que ambos tiverem clicado, o Host envia automaticamente `START_MATCH` imediato com os mesmos lutadores (sem sair da sala).
+   - **`reselect`:** se ambos clicarem em **`🔄 Trocar Lutador`** (ou se um pedir e o outro aceitar com 1 clique no botão destacado), o Host envia `{ type: 'GOTO_SELECT' }` mantendo a ligação e o `sessionWins` intactos.
+7. **`LEAVE_ROOM`:** `{ type: 'LEAVE_ROOM' }` — enviado quando um jogador clica em **"🚪 Sair da Sala"** na Pausa ou no fim do combate, para o outro receber imediatamente o aviso sem esperar 6s pelo watchdog.
 
 ---
 
-## 7. Fluxo de Ecrãs, HUD e Controlos (PC & Mobile)
+## 7. Modos Solo, IA Detalhada (`ai.js`) e Local
 
-### 7.1 Máquina de Estados / Ecrãs
-1. **`MENU` (Menu Principal):** fundo 3D vivo com câmara a orbitar a cidade ao pôr-do-sol; botões: **▶ Jogar Campanha**, **🌴 Modo Livre**, **🎨 Garagem**, **📋 Escolher Nível**, **🏠 Catálogo**.
-2. **`LEVEL_SELECT` (Seleção de Níveis):** grelha 2×5 dos 10 níveis com estrelas ganhas (`0–3 ⭐`), estado bloqueado/desbloqueado e botão toggle **"🔓 Desbloquear Tudo"** / **"🔒 Voltar ao Progresso"**.
-3. **`GARAGE` (Garagem 3D):** preview 3D em órbita + seletores de Veículo (7), Cor (8) e Underglow (6) + botão **✔ Guardar e Voltar**.
-4. **`BRIEFING`:** modal compacto com n.º e título do nível, descrição curta (1–2 frases), dicas e botão **🚀 Começar Missão**.
-5. **`PLAYING`:** jogo ativo com HUD + Minimapa + Seta 3D.
-6. **`PAUSED`:** pausa física/timer; botões **▶ Continuar**, **🔄 Repor na Estrada (`F`)**, **🔁 Reiniciar Nível**, **🎨 Garagem**, **📋 Níveis**, toggle **📱 Controlos Táteis**, **🏠 Catálogo**.
-7. **`VICTORY` / `CAMPAIGN_COMPLETE`:** confettis 3D/CSS, estrelas obtidas (`1–3 ⭐`), tempo final, botões **➡ Próximo Nível**, **🔁 Repetir**, **📋 Níveis**. (No Nível 10: banner especial **"🏆 LENDA DE VICE NEON! Supercarro Dourado Desbloqueado!"**).
-8. **`FAILED`:** título amigável (*"⏱ Tempo Esgotado!"*, *"🔧 Escudo Esgotado!"*, *"🚨 Multa de Velocidade!"* ou *"🏁 Quase! Fica no Top 2!"*), botões **🔄 Tentar de Novo** e **📋 Escolher Nível**.
+### 7.1 Torre de Campeões (`ARCADE_TOWER` — 1 Jogador)
+- **5 Degraus** construídos por `AI.buildTowerLadder(playerFighterId)` com os restantes 5 lutadores:
+  - Degrau 1 (`neon_ring`, `'easy'`), Degrau 2 (`temple`, `'easy'`), Degrau 3 (`volcano`, `'medium'`), Degrau 4 (`temple`, `'medium'`), Degrau 5 — **Grande Campeão** (`volcano`, `'hard'`, sempre `brok`, ou `kairo` se o jogador escolheu `brok`).
+- **Anti-frustração:** perder num degrau oferece **"🔄 Tentar Este Degrau de Novo"** mantendo o degrau atual.
+- **Vitória no Degrau 5:** celebração **"🏆 GRANDE CAMPEÃO DO VICE KOMBAT!"**, confettis dourados e guarda `towerChampions[playerFighterId] = true` em `localStorage` (mostrando selo `🏆` no cartão desse lutador).
 
-### 7.2 Controlos PC (Teclado)
-| Tecla | A Conduzir | A Pé |
-| :--- | :--- | :--- |
-| `W` / `↑` | Acelerar | Mover frente (relativo à câmara / Norte na Vista Aérea) |
-| `S` / `↓` | Travar / Marcha-atrás | Mover trás |
-| `A` / `←` e `D` / `→` | Virar esquerda / direita | Mover esquerda / direita |
-| `Espaço` | Drift (travão de mão) | Saltar |
-| `Shift` | Nitro Turbo | Correr |
-| `E` | Sair do veículo | Entrar no veículo próximo (`≤ 5.5` u) |
-| `R` | Mudar estação de Rádio | Mudar estação de Rádio |
-| `H` | Buzina (`police`: **toggle** Sirene) | Acenar + apito simpático |
-| `C` | Alternar Câmara (3 modos) | Alternar Câmara (3 modos) |
-| `F` | Repor na estrada mais próxima | Repor na estrada mais próxima |
-| `G` | Abrir Garagem (quando na Oficina em Modo Livre) | Abrir Garagem (quando na Oficina em Modo Livre) |
-| `P` / `Esc` | Pausa | Pausa |
+### 7.2 Luta Rápida vs. CPU (`QUICK_CPU`) & 2 Jogadores no Mesmo PC (`LOCAL_2P`)
+- **`QUICK_CPU`:** escolha livre de Lutador, Rival (ou `🎲 Aleatório`), Arena (ou `🎲 Aleatória`) e Dificuldade (`Iniciado`, `Guerreiro Z`, `Lenda`).
+- **`LOCAL_2P`:** seleção de `J1`, `J2` e Arena no mesmo ecrã + combate com teclado dividido + Placar da Sessão e Desforra Rápida.
 
-### 7.3 Layout HUD Responsivo e Controlos Táteis (Mobile / Tablet)
-- **Ativação:** automática quando `'ontouchstart' in window || navigator.maxTouchPoints > 0`, com toggle manual no menu de Pausa.
-- **Mapeamento do Joystick Esquerdo (`112×112px`, `touch-action: none`):**
-  - **A conduzir:** `joyY < -0.15` acelera (proporcional), `joyY > 0.15` trava/marcha-atrás, `joyX` vira esquerda/direita (consistente nas 3 câmaras).
-  - **A pé:** vetor `(joyX, joyY)` move a personagem relativamente à câmara (ou N/S/E/O na Vista Aérea).
-- **4 Botões Táteis à Direita (`58×58px`):**
-  - **🔥 TURBO** (a pé: **🏃 CORRER**)
-  - **🚗 SAIR** (a pé: **🚪 ENTRAR**, destaca-se a verde quando `≤ 5.5` u de um veículo)
-  - **💨 DRIFT** (a pé: **⬆️ SALTAR**)
-  - **📣 BUZINA** (`police`: **🚨 SIRENE**; a pé: **👋 ACENAR**)
-- **Layout sem sobreposições em Desktop (`1280×720`), Mobile Portrait (`390×844`) e Landscape (`844×390`):**
-  - **Barra Superior (sempre apenas 2 blocos — Esquerda e Direita):**
-    - *Esquerda:* Cartão de Missão (Título, Progresso, Timer, Estrelas de Alerta, HP do Boss no Nível 10).
-    - *Direita:* **5 botões rápidos** sempre presentes (`Câmara`, `Rádio`, `Clima`, `Som`, `Pausa` — ícones compactos `36×36px` em `< 768px`).
-  - **Bloco de Telemetria (Velocímetro + Escudo + Nitro):**
-    - *Desktop (`≥ 768px`):* canto inferior direito.
-    - *Mobile (`< 768px`):* barra fina horizontal posicionada **por baixo** do cartão de Missão à esquerda (nunca compete com os 2 blocos do topo, nem com os botões táteis em baixo).
-  - **Minimapa (`<canvas>` 2D, mapa fixo a Norte com seta rotativa):**
-    - *Desktop (`≥ 768px`):* `136×136px` no canto inferior esquerdo.
-    - *Mobile (`< 768px`):* `88×88px` no canto inferior central (entre o joystick e os botões táteis), sem tocar em nenhum controlo.
+### 7.3 Lógica de Decisão da IA (`ai.js`)
+O controlador reavalia a tática a cada `decisionInterval` (`easy: 0.42s`, `medium: 0.24s`, `hard: 0.14s`), com taxas de bloqueio (`15% / 35% / 50%`) e cooldown anti-spam de Esfera de Ki (`2.2s`):
+1. **Reação a projéteis:** se existir projétil inimigo a `d < 4.5 u` na sua direção, decide entre Defender (`blockRate`) ou Saltar por cima (`30%` em `medium`/`hard`).
+2. **Alvo congelado (`opponent.isFrozen`):** se `d <= 2.3 u` desfere imediatamente `Pontapé` ou `Combo Soco`; caso contrário, avança com `Dash` ou corrida para aproveitar o bónus `+25%`.
+3. **Uso de Super Poder (`self.ki >= 100`):** quando `d <= 8.5 u` (ou `d <= 12 u` para `kairo`/`zen`/`glacius`) e o rival não está a saltar no ponto máximo, dispara o Super Poder com probabilidade `65%` (`easy`), `85%` (`medium`/`hard`).
+4. **Longa distância (`d > 7.5 u`):** se `self.ki < 80`, segura `Carregar Aura` durante `0.65s` (`medium`/`hard`) ou avança; se `ki >= 20` e cooldown de Ki livre, lança 1 Esfera de Ki (`35%`) ou aproxima-se com `Dash`.
+5. **Curta distância (`d <= 2.35 u`):** se o rival está em ataque ativo, tenta Defender (`blockRate`); caso contrário escolhe entre `Combo Soco` (`45%`), `Pontapé` (`25%`), `Rasteira` (`15%` em `medium`/`hard`) ou `Saltar/Recuar` (`15%`).
+6. **Média distância (`2.35 < d <= 7.5 u`):** avança em direção ao rival, intercalando `Dash` (`20%` em `medium`/`hard`) ou `Pontapé Voador` (`15%`).
 
 ---
 
-## 8. Persistência (`localStorage`)
+## 8. Fluxo de Ecrãs, HUD e Controlos (PC & Mobile)
 
-- **Chave:** `gtc_vice_neon_save_v1`
+### 8.1 Máquina de Estados de Ecrãs
+1. **`MENU`:** fundo 3D animado com 2 lutadores em pose de combate + badge superior **`🏆 Vitórias: X`** (lido de `localStorage.totalWins`) + botões: **🌐 Multiplayer Online (PC / Telemóvel)**, **🏆 Torre de Campeões (1 Jogador)**, **🤖 Luta Rápida vs. CPU**, **👥 2 Jogadores (Mesmo PC)**, **🏠 Catálogo** e botão **🔊/🔇 Som**.
+2. **`ONLINE_LOBBY`:** painéis de **Arenas Abertas (1 Clique)** (4 cartões coloridos) e **Sala Privada (4 Números)** (Criar Código + Entrar com Teclado Numérico integrado).
+3. **`CHARACTER_SELECT`:** grelha dos **6 lutadores** (com selo `🏆` para campeões da Torre), seletor de **Arena** (`Templo Celeste`, `Planeta Vulcão`, `Torneio Néon`, `Aleatória`) e **Dificuldade** (`QUICK_CPU`). No Online, cursores `J1` (azul) e `J2` (vermelho) sincronizados ao vivo.
+4. **`TOWER_LADDER`:** escada visual dos 5 degraus com destaque no degrau atual e botão **"⚔️ Entrar na Arena!"**.
+5. **`PLAYING`:** HUD arcade superior (Barras de Vida com rasto de dano, marcadores de rondas `● ○`, Barras de Ki com brilho dourado a `100%`, Relógio `60`, badge de Ping no Online, botões `Som` e `Pausa`).
+6. **`PAUSED`:**
+   - **Modos Offline:** congela física e relógio (`Continuar`, `Reiniciar Combate`, `Trocar Lutador`, toggle `📱 Controlos Táteis`, `🏠 Catálogo`).
+   - **Modo Online:** sobreposição sem congelar o relógio da partida; **bloqueia os inputs de combate do jogador local** (envia estado neutro enquanto o overlay está aberto) e oferece `▶ Voltar à Luta`, `🔊 Som`, `📱 Controlos Táteis` e `🚪 Sair da Sala` (que envia `LEAVE_ROOM` antes de encerrar).
+7. **`MATCH_OVER` / `TOWER_VICTORY`:** cena 3D de resumo com o **vencedor em pose `victory`** (`X = -1.8`) e o **derrotado sentado no chão ao lado em pose `defeatedSit`** (`X = +2.2`) com as 3 estrelinhas douradas a girar sobre a cabeça! Mostra Placar da Sessão, 3 botões de reação segura (Online) e botões **🥊 Desforra**, **🔄 Trocar Lutador**, **⬆️ Próximo Degrau** (Torre) ou **🏠 Menu Principal**.
+
+### 8.2 Tabela de Controlos PC (Teclado)
+
+| Ação | 1 Jogador / Torre / Online (PC próprio) | 2J Local — Jogador 1 | 2J Local — Jogador 2 |
+| :--- | :--- | :--- | :--- |
+| **Mover Esquerda / Direita** | `A` / `D` ou `←` / `→` | `A` / `D` | `←` / `→` |
+| **Saltar / Duplo Salto** | `W` ou `↑` | `W` | `↑` |
+| **Agachar (Rasteira / Defesa Baixa)** | `S` ou `↓` | `S` | `↓` |
+| **👊 Soco (Combo 3x / Baixo / Aéreo)** | `J` ou `Z` | `F` | `K` ou `Numpad 1` |
+| **🦵 Pontapé (Forte / Rasteira / Voador)** | `K` ou `X` | `G` | `L` ou `Numpad 2` |
+| **✨ Energia Ki** *(Toque = Bola / Segurar = Aura)* | `U` ou `C` | `R` | `I` ou `Numpad 4` |
+| **🛡️ Defesa / Dash** *(Parado/↓ = Def / + Lado = Dash)* | `L` ou `Shift` | `H` | `O` ou `Numpad 3` |
+| **⚡ Super Poder / 💥 Finalizar!** | `Espaço` ou `I` ou `V` | `T` | `P` ou `Enter` ou `Numpad 0` |
+| **Pausa** | `Esc` | `Esc` | `Esc` |
+
+- **Legenda discreta de teclado no fundo do ecrã (oculta quando controlos táteis estão ativos):**
+  - Em **1J / Torre / Online:** 1 linha compacta com as teclas principais (`A/D Mover • W Saltar • J Soco • K Pontapé • U Ki • L Defesa/Dash • Espaço Super`).
+  - Em **`LOCAL_2P`:** barra dividida em 2 blocos no fundo do ecrã — esquerda azul (`J1: WASD • F Soco • G Pontapé • R Ki • H Def/Dash • T Super`) e direita vermelha (`J2: Setas • K Soco • L Pontapé • I Ki • O Def/Dash • P Super`).
+
+### 8.3 Controlos Táteis Mobile / Tablet (Diamante de Consola + SUPER Dinâmico)
+- **Ativação:** automática quando `'ontouchstart' in window || navigator.maxTouchPoints > 0` (desligada por defeito em `LOCAL_2P`), com toggle manual na Pausa.
+- **Orientação:** se `window.innerHeight > window.innerWidth` em dispositivo tátil, mostrar faixa compacta dispensável `"📱 Dica: Roda o telemóvel na horizontal para veres melhor a arena!"`, mantendo todo o HUD jogável em retrato e horizontal.
+- **Mão Esquerda:** Joystick virtual (`120×120px`, `touch-action: none`: `|joyX| > 0.22` anda, `joyY > 0.45` agacha, `joyY < -0.48` salta com *re-trigger* ao voltar a `joyY > -0.2`) **+** botão dedicado **`⬆️`** (`46×46px`) acima do joystick para Salto/Duplo Salto infalível.
+- **Mão Direita (Diamante de 4 Botões `58×58px`):**
+  - Oeste: `👊` **SOCO** (`#f59e0b`)
+  - Norte: `✨` **KI** (`#06b6d4` — anel luminoso ao manter premido)
+  - Este: `🦵` **PONTAPÉ** (`#f43f5e`)
+  - Sul: `🛡️` **DEFESA / DASH** (`#10b981` — se `joyY > 0.45` faz **Defesa Baixa**; senão se `|joyX| > 0.22` faz **Dash**; senão faz **Defesa em Pé**)
+- **Botão Dinâmico Gigante (`136×50px`) acima do Diamante:** oculto durante combate normal; surge grande e pulsante quando `self.ki >= 100` (**`⚡ SUPER!`**) ou na janela `"FINALIZA-O!"` (**`💥 FINALIZAR!`**).
+- **Multitoque Real (`changedTouches` por `identifier`):** movimento e ações independentes sem conflitos de toque.
+
+---
+
+## 9. Síntese de Áudio (`audio.js`) e Persistência (`localStorage`)
+
+### 9.1 Música e 19 Efeitos Sonoros (Web Audio API)
+- **Volumes (`GainNode`):** `masterGain = 0.68`, `musicGain = 0.20`, `sfxGain = 0.48`.
+- **Sequenciador Musical Procedural (16 passos):**
+  - **`'menu'` (108 BPM, passo `139ms`):** arpejo *synthwave* em Ré menor (`D3, F3, A3, D4, C3, E3, G3, C4, Bb2, D3, F3, Bb3, A2, C#3, E3, A3`, `triangle` gain `0.22`) + baixo suave (`sine` em `D2/C2/Bb1/A1`).
+  - **`'battle'` (134 BPM, passo `112ms`):** Mi menor energético — baixo `sawtooth` (lowpass `480Hz`, `E2, E2, E2, G2, E2, E2, D2, B1, C2, C2, C2, D2, B1, B1, D2, E2`), melodia `square` (lowpass `1600Hz`, `E4, G4, B4, E5, D5, B4, A4, G4, C5, B4, A4, G4, F#4, G4, A4, B4`), `kick` nos passos `0, 4, 8, 12`, `snare` (ruído bandpass `1200Hz`) nos passos `4, 12` e `hi-hat` (highpass `7500Hz`) nos passos pares/ímpares rápidos.
+  - **`'victory'` (120 BPM, 1 ciclo + loop suave):** fanfarra triunfante em Dó maior (`C4, E4, G4, C5, G4, C5` em `triangle` + acorde de suporte `C3/E3/G3`).
+- **Síntese dos 19 SFX + Som Contínuo de Carga:**
+  - `uiClick` (`sine` 620→880Hz, `0.05s`), `uiConfirm` (`triangle` 520→1040Hz, `0.12s`), `punch` (ruído lowpass `900Hz` + `sine` 190→70Hz, `0.09s`), `heavyHit` (ruído + `sawtooth` 150→45Hz, `0.16s`), `block` (`square` metálico 920→460Hz, `0.08s`), `jump` (`sine` 240→520Hz, `0.12s`), `doubleJump` (`triangle` 380→840Hz, `0.13s`), `dash` (ruído bandpass 1800→400Hz, `0.14s`), `kiBlast` (`sawtooth` 780→240Hz, `0.15s`), `transform` (ruído crescente + acorde `sawtooth` 220→660Hz, `0.42s`), `beam` (`sawtooth` duplo + ruído bandpass `650Hz`, `0.55s`), `teleport` (`sine` sweep 1600→320→2200Hz, `0.11s`), `electric` (ruído highpass + `square` modulado 880/1320Hz, `0.24s`), `freeze` (`sine` cristalino 1400→2600Hz + ruído highpass `4000Hz`, `0.30s`), `iceShatter` (3 impulsos curtos de ruído highpass `3500Hz` + sinos 1800/2400Hz, `0.22s`), `ko` (`sawtooth` grave 140→38Hz + eco, `0.50s`), `finishHim` (acorde dramático grave `D2+A2+F3` em `sawtooth` filtrado, `0.65s`), `finisherExplosion` (sub-bass 120→28Hz + ruído explosivo + brilho agudo `sine` 1800→2800Hz no final, `0.85s`), `victory` (arpejo rápido `C5-E5-G5-C6`, `0.45s`).
+  - **`setChargeSound(slot, active, kiNorm)`:** oscilador `sawtooth` filtrado (`lowpass 550Hz`) com LFO de vibrato a `12Hz`, cuja frequência base sobe continuamente de `110Hz` (`kiNorm = 0`) até `330Hz` (`kiNorm = 1`).
+
+### 9.2 Persistência (`localStorage`)
+- **Chave:** `vk_vice_kombat_save_v1`
 - **Schema JSON:**
-```json
-{
-  "unlockedLevel": 1,
-  "unlockAll": false,
-  "starsByLevel": {},
-  "customization": {
-    "vehicleId": "coupe",
-    "color": "#ec4899",
-    "underglow": "#22d3ee"
-  },
-  "timeOfDay": "sunset",
-  "radioStation": 0,
-  "muted": false,
-  "cameraMode": 0
-}
-```
-- **Regras:**
-  - Ao completar o Nível `N`, `unlockedLevel = Math.max(unlockedLevel, N + 1)` (`unlockedLevel === 11` indica campanha concluída → `gold_supercar` e cor `Dourado Metálico` desbloqueados permanentemente).
-  - **Toggle "🔓 Desbloquear Tudo":** alterna `unlockAll` entre `true` e `false` sem apagar `unlockedLevel` nem `starsByLevel`. Se passar para `false` e `unlockedLevel < 11`, caso `customization.vehicleId === 'gold_supercar'` reverte para `'coupe'` e caso `customization.color === '#fbbf24'` reverte para `'#ec4899'`.
+  ```json
+  {
+    "muted": false,
+    "preferredDifficulty": "medium",
+    "lastFighterId": "kairo",
+    "towerChampions": {},
+    "totalWins": 0
+  }
+  ```
+- **Regra de `totalWins`:** incrementa `+1` sempre que o jogador local vence um combate completo em `ARCADE_TOWER`, `QUICK_CPU` ou `ONLINE` (não incrementa em `LOCAL_2P`), e é exibido no Menu Principal (`🏆 Vitórias: X`).
 
 ---
 
-## 9. Critérios de Aceitação
+## 10. Critérios de Aceitação
 
-1. [ ] Cartão de **Grand Turbo City: Vice Neon** visível em `index.html` (emoji `🌴`, filtro `aventura`) abrindo `jogos/grand_turbo_city/index.html`, e botão **"🏠 Catálogo"** regressando a `../../index.html`.
-2. [ ] Zero erros na consola JavaScript ou WebGL durante carregamento, condução, transições de nível, Garagem e Pausa; compatível com `file://` e HTTPS.
-3. [ ] Personagem a pé (invencível, movimento relativo à câmara, saltar, correr) + entrada/saída (`E` / tátil) em todos os 7 veículos, incluindo `Moto Néon` com inclinação nas curvas e `Supercarro Dourado` bloqueado até Nível 10 / `unlockAll`.
-4. [ ] Física arcade completa: aceleração, marcha-atrás, drift, Nitro com consumo/regen/pickups/chamas, saltos em rampas com `airtime`, areia com vantagem para `buggy`, cones empurrados pelo `truck`, deslizamento suave em AABBs e tecla `F` para repor na estrada.
-5. [ ] Polícia humana cartoon sem armas, 1–3 ⭐, captura "Multa!", e limpeza na Oficina Turbo (respeitando as regras dos Níveis 6 e 9 e a regra não-intrusiva em Modo Livre).
-6. [ ] Rádio sintetizado com 3 estações (`Vice Synthwave`, `Pop Arcade`, `Silêncio`), Garagem 3D com 8 cores + 6 modos *underglow* persistidos, 3 câmaras e 3 temas de iluminação.
-7. [ ] Todos os 10 níveis jogáveis do início ao fim com seta 3D, minimapa 2D, regras exatas de vitória/estrelas e toggle "Desbloquear Tudo", além do Modo Livre.
-8. [ ] Layout limpo sem sobreposições em `1280×720`, `390×844` e `844×390`, com os 5 botões de topo, joystick e 4 botões táteis contextuais.
+1. [ ] **Catálogo Principal:** Filtro `"Combate"` e cartão de **Vice Kombat** (emoji `🥊`) visíveis e funcionais em `index.html`, abrindo `jogos/vice_kombat/index.html`, e botão **"🏠 Catálogo"** regressando a `../../index.html`.
+2. [ ] **Estabilidade Técnica:** Zero erros na consola JavaScript ou WebGL no arranque, seleção, combate, fim de partida e transições; modos locais 100% funcionais em `file://` e HTTPS.
+3. [ ] **6 Lutadores Estilo *Dragon Ball* + *Mirror Match*:** Todos os 6 lutadores disponíveis de início, com cabelos 3D espetados distintos, 25 animações articuladas (incluindo `defeatedSit`) e traje alternativo automático no Jogador 2 em *mirror match*.
+4. [ ] **Transformação Automática aos 100% de Ki:** Ao atingir `100` de Ki (por golpes ou segurando `✨ Ki` para carregar aura com som modulável por `kiNorm`), o cabelo muda para a cor transformada brilhante e acende a Aura 3D até disparar o Super Poder.
+5. [ ] **6 Super Poderes Únicos:** Cada lutador executa exatamente a sua mecânica especificada em 3.3 após o *Super Flash* de `0.32s` (`Kairo` 4 ticks saltável, `Vex` 6 esferas aéreas, `Pyro` teletransporte com segurança de canto, `Zen` 2 discos com `0.18s` de intervalo, `Glacius` onda que destrói Ki e congela `1.8s` mesmo no ar, `Brok` esfera que termina no impacto).
+6. [ ] **Combate Completo:** *Input buffer* de `140 ms`, combo garantido de 3 socos, variantes de Soco/Pontapé agachado e aéreo, *wake-up* invulnerável de `0.35s`, Morte Súbita (`HP = 1`, bloqueio `0` dano) e momento **"FINALIZA-O!"** (funciona de qualquer distância, sem sangue, exclusivo de vencedores humanos, seguido de derrotado em `defeatedSit` com estrelinhas no `MATCH_OVER`).
+7. [ ] **3 Arenas 3D:** `Templo Celeste`, `Planeta Vulcão` e `Torneio Néon` selecionáveis (mais `Aleatória`) e distribuídas nos 5 degraus da Torre segundo `TOWER_ARENAS`.
+8. [ ] **Multiplayer Online — Arenas Abertas (1 Clique) e Código Privado (4 Dígitos):** Dois dispositivos independentes ligam-se quer tocando na mesma Sala Aberta (com retry de concorrência e até 5 slots paralelos), quer via Código de 4 dígitos com teclado numérico integrado.
+9. [ ] **Fluxo Online Completo e Seguro:** Seleção ao vivo sincronizada, `HOST_STATE` com `events` deduplicados por `eventId` para paridade audiovisual total, zero chat/texto livre, 3 reações por *whitelist*, Pausa online com envio de `LEAVE_ROOM`, Placar da Sessão e **Desforra** / **Trocar Lutador** sem desligar.
+10. [ ] **Modos Solo e Local:** **Torre de Campeões** (5 degraus com repetição sem perder progresso e troféu final), **Luta Rápida vs. CPU** (IA com as 6 regras de decisão) e **2 Jogadores no Mesmo PC** (com legenda dupla no fundo e zero conflitos de tecla).
+11. [ ] **Controlos PC e Mobile Diamante:** Multitoque fluido com precedência de Defesa Baixa sobre Dash em diagonais baixas, sem sobreposições em `1280×720`, `844×390` e `390×844`.
 
 ---
 
-## 10. Edge Cases e Mitigações Obrigatórias
+## 11. Edge Cases e Mitigações Obrigatórias
 
 | Edge Case | Mitigação Obrigatória |
 | :--- | :--- |
-| **Veículo preso em esquina/edifício** | Resolução AABB separada (`X` depois `Z`) + tecla `F` e botão **"🔄 Repor na Estrada"** no menu de Pausa usando `City.findNearestRoadPoint()`. |
-| **Sair do veículo encostado a parede** | Testar 4 offsets (`esquerda, direita, trás, frente`) contra `city.colliders`; fallback `findNearestRoadPoint()`. |
-| **IA (Polícia / Rivais / Trânsito / Boss) presa** | Steering avoidance frontal + `stuckTimer`: se mover `< 1.5` u durante `2.5s` a tentar avançar, reposiciona no nó/segmento de estrada mais próximo na direção do alvo. |
-| **Sair do veículo obrigatório em missão** | Níveis 1, 2, 3, 9: não falha; exibe aviso `"Volta para o teu veículo da missão!"` e aponta a seta 3D para esse veículo até reentrar. |
-| **Múltiplos toques no mesmo embate (Níveis 5 e 10)** | `empCooldown = 1.2s` por toque válido, com flash visual + som `'emp'`. |
-| **Autoplay de Áudio bloqueado** | Inicialização/retoma do `AudioContext` em listener `pointerdown` / `keydown` dentro de `try/catch`. |
-| **`localStorage` indisponível ou corrompido** | Leitura/escrita em `try/catch` com merge defensivo sobre o estado default. |
-| **Resize / Rotação de telemóvel** | Listener `resize` atualiza `camera.aspect`, `updateProjectionMatrix()` e `renderer.setSize(w, h)` com `pixelRatio = Math.min(devicePixelRatio, 2)`. |
-| **Perda de foco do separador** | `dt = Math.min(rawDt, 0.05)` no loop principal; pausa automática via `visibilitychange` quando `document.hidden` e estado `=== 'PLAYING'`. |
+| **Queda de ligação PeerJS ou saída voluntária a meio da luta** | Se voluntária (`LEAVE_ROOM`), avisa de imediato `"👋 O teu amigo saiu da sala."`; se queda abrupta (`conn.close`, `conn.error` ou watchdog > `6.0s`), mostra `"📡 A ligação com o teu amigo desligou-se!"` com botões para voltar às Salas Online ou Menu. |
+| **Corrida simultânea / Sala Aberta cheia / ID órfão** | Host ativo responde `{ type: 'ROOM_BUSY' }` a 3.ªs ligações; erro imediato `'peer-unavailable'` faz 1 retry com backoff aleatório `350–700ms` antes de avançar `slot + 1` (até `5`). |
+| **Aba em segundo plano durante partida Online** | Em `PLAYING` online, **não** pausar o motor por `visibilitychange`; usar `dt = Math.min(rawDt, 0.05)` e fallback `setInterval` a `30 Hz` no Host enquanto `document.hidden` para manter WebRTC e estado vivos. |
+| **Perda de inputs de clique rápido na rede** | Usar os 6 contadores monotónicos `seqJump`, `seqPunch`, `seqKick`, `seqKiTap`, `seqDash` (com `dashDir`) e `seqSuper` no `GUEST_INPUT`, e deduplicar `HOST_STATE.events` no Guest via `eventId > lastProcessedEventId`. |
+| **Mensagens malformadas ou adulteradas no `DataChannel`** | `JSON.parse` / handlers em `try/catch`, validação de números (`Number.isFinite`) e rejeição de qualquer `fighterId`, `arenaId`, `action` ou `reaction` fora das listas fechadas em `VK.Config`. |
+| **Abertura via `file://` ou sem internet ao abrir Online** | Capturar `typeof Peer === 'undefined'` ou erro de rede do PeerJS e exibir aviso amigável em PT-PT sugerindo abrir pelo link online ou jogar Torre / CPU / 2J Local. |
+| **Lutador encurralado em `X = ±11.5` (incluindo teletransporte de `Pyro`)** | `clamp` rígido em `[-11.5, +11.5]`; se o defensor já estiver no canto (`|defender.x| >= 11.4`), transferir o *pushback* para o atacante; `Pyro` verifica espaço livre e reaparece no lado oposto se necessário. |
+| **Congelamento infinito com `Glacius`** | Limite de `1.8s` + quebra imediata no 1.º golpe + imunidade de `4.0s` + bloqueio frontal impede 100% do congelamento. |
+| **Diagonal para baixo + Defesa no joystick mobile** | Regra de prioridade explícita: `crouch === true` (`joyY > 0.45`) ativa sempre **Defesa Baixa** e nunca dispara Dash acidental. |
+| **Autoplay de Áudio bloqueado & perda de foco da janela** | Desbloquear `AudioContext` em `pointerdown`/`touchstart`/`keydown` dentro de `try/catch`; `window.onblur` limpa todas as teclas premidas e desliga `setChargeSound` para evitar som ou movimento preso. |
+| **`localStorage` indisponível (navegação privada restrita)** | Leitura/escrita em `try/catch` com fallback em memória sobre o objeto default. |
