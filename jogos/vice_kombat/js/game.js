@@ -164,52 +164,57 @@
     }
 
     // =========================================================================
-    // THREE.JS SCENE & RENDERER
+    // HTML5 CANVAS 2D ARCADE RENDERER & CAMERA
     // =========================================================================
-    let scene = null;
-    let camera = null;
-    let renderer = null;
+    let canvas2d = null;
+    let ctx2d = null;
+    let viewW = window.innerWidth;
+    let viewH = window.innerHeight;
     let currentArenaId = null;
     let p1Visual = null;
     let p2Visual = null;
-    let fallbackProjGroup = null;
-    let fallbackProjMeshes = {};
     let shakeTime = 0;
     let shakeIntensity = 0;
-    let camPos = { x: 0, y: 2.4, z: 10.5 };
+    let camPos = { x: 0, y: 2.2, z: 10.5 };
     let camLook = { x: 0, y: 1.4, z: 0 };
+    let cam2d = {
+        w: 1280,
+        h: 720,
+        x: 0,
+        ppu: 64,
+        groundY: 580,
+        sx: 0,
+        sy: 0,
+        worldToScreen: function (wx, wy) {
+            return {
+                x: this.w * 0.5 + (wx - this.x) * this.ppu + this.sx,
+                y: this.groundY - wy * this.ppu + this.sy
+            };
+        }
+    };
 
-    function initThree() {
+    function initCanvas2D() {
         const container = dom['game-canvas-container'];
-        scene = new window.THREE.Scene();
-        scene.background = new window.THREE.Color('#090d1a');
-
-        const w = container.clientWidth || window.innerWidth;
-        const h = container.clientHeight || window.innerHeight;
-        camera = new window.THREE.PerspectiveCamera(44, w / h, 0.1, 180);
-        camera.position.set(0, 2.5, 10.5);
-        camera.lookAt(0, 1.4, 0);
-
-        renderer = new window.THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-        renderer.setSize(w, h);
-        renderer.shadowMap.enabled = true;
-        renderer.shadowMap.type = window.THREE.PCFSoftShadowMap;
-        container.replaceChildren(renderer.domElement);
-
-        fallbackProjGroup = new window.THREE.Group();
-        scene.add(fallbackProjGroup);
-
+        canvas2d = document.createElement('canvas');
+        canvas2d.style.display = 'block';
+        canvas2d.style.width = '100%';
+        canvas2d.style.height = '100%';
+        container.replaceChildren(canvas2d);
+        ctx2d = canvas2d.getContext('2d');
+        onWindowResize();
         window.addEventListener('resize', onWindowResize);
     }
 
     function onWindowResize() {
-        if (!renderer || !camera) return;
-        const w = window.innerWidth;
-        const h = window.innerHeight;
-        camera.aspect = w / h;
-        camera.updateProjectionMatrix();
-        renderer.setSize(w, h);
+        if (!canvas2d || !ctx2d) return;
+        viewW = window.innerWidth;
+        viewH = window.innerHeight;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas2d.width = Math.max(1, Math.floor(viewW * dpr));
+        canvas2d.height = Math.max(1, Math.floor(viewH * dpr));
+        ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+        cam2d.w = viewW;
+        cam2d.h = viewH;
         updatePortraitTip();
     }
 
@@ -219,19 +224,13 @@
         currentArenaId = target;
         const aMod = arenasMod();
         if (aMod && typeof aMod.buildArena === 'function') {
-            aMod.buildArena(scene, target);
+            aMod.buildArena(null, target);
         }
     }
 
     function clearFighterMeshes() {
-        if (p1Visual && p1Visual.root) {
-            scene.remove(p1Visual.root);
-            p1Visual = null;
-        }
-        if (p2Visual && p2Visual.root) {
-            scene.remove(p2Visual.root);
-            p2Visual = null;
-        }
+        p1Visual = null;
+        p2Visual = null;
     }
 
     function spawnFighterMeshes(f1Id, f2Id) {
@@ -241,8 +240,6 @@
         const isMirror = f1Id === f2Id;
         p1Visual = fMod.createFighterMesh(f1Id, false);
         p2Visual = fMod.createFighterMesh(f2Id, isMirror);
-        if (p1Visual && p1Visual.root) scene.add(p1Visual.root);
-        if (p2Visual && p2Visual.root) scene.add(p2Visual.root);
     }
 
     function triggerShake(intensity, duration) {
@@ -264,38 +261,6 @@
         const aMod = arenasMod();
         if (aMod && typeof aMod.syncProjectiles === 'function') {
             aMod.syncProjectiles(projList, dt, time);
-            return;
-        }
-        if (aMod && typeof aMod.updateProjectiles === 'function') {
-            aMod.updateProjectiles(projList, dt, time);
-            return;
-        }
-        // Fallback projectile renderer if Arenas doesn't expose syncProjectiles/updateProjectiles
-        const activeIds = {};
-        for (let i = 0; i < projList.length; i++) {
-            const p = projList[i];
-            activeIds[p.id] = true;
-            let mesh = fallbackProjMeshes[p.id];
-            if (!mesh) {
-                const geom = p.kind === 'thunder_disc'
-                    ? new window.THREE.TorusGeometry(p.radius || 0.45, 0.12, 8, 20)
-                    : new window.THREE.SphereGeometry(p.radius || 0.38, 14, 14);
-                const mat = new window.THREE.MeshBasicMaterial({ color: p.color || '#facc15' });
-                mesh = new window.THREE.Mesh(geom, mat);
-                if (p.kind === 'thunder_disc') mesh.rotation.x = Math.PI * 0.5;
-                fallbackProjGroup.add(mesh);
-                fallbackProjMeshes[p.id] = mesh;
-            }
-            mesh.position.set(p.x, p.y, 0);
-            if (p.kind === 'thunder_disc') mesh.rotation.z += dt * 18;
-        }
-        const keys = Object.keys(fallbackProjMeshes);
-        for (let k = 0; k < keys.length; k++) {
-            const id = keys[k];
-            if (!activeIds[id]) {
-                fallbackProjGroup.remove(fallbackProjMeshes[id]);
-                delete fallbackProjMeshes[id];
-            }
         }
     }
 
@@ -2571,20 +2536,20 @@
     }
 
     function updateCamera(dt) {
-        if (!camera) return;
-        let tx = 0, ty = 2.4, tz = 10.5, lx = 0, ly = 1.4;
+        let tx = 0, ty = 2.2, tz = 10.5, lx = 0, ly = 1.4;
+        const aspect = viewW / Math.max(1, viewH);
 
         if (screenState === 'MENU' || screenState === 'ONLINE_LOBBY' || screenState === 'CHARACTER_SELECT' || screenState === 'TOWER_LADDER') {
             const t = performance.now() * 0.0004;
-            tx = Math.sin(t) * 2.4;
-            ty = 2.6;
-            tz = 9.2;
+            tx = Math.sin(t) * 1.4;
+            ty = 2.4;
+            tz = 9.0;
             lx = 0;
             ly = 1.3;
         } else if (screenState === 'MATCH_OVER' || screenState === 'TOWER_VICTORY') {
             tx = 0.2;
             ty = 1.95;
-            tz = 7.2;
+            tz = 7.4;
             lx = 0.2;
             ly = 1.15;
         } else if (combat) {
@@ -2594,14 +2559,14 @@
                 const w = combat.finisherWinnerSlot === 'p1' ? p1 : p2;
                 tx = clamp(w.x, -6.5, 6.5);
                 ty = 2.2;
-                tz = 7.2;
+                tz = 7.6;
                 lx = w.x;
                 ly = 1.4;
             } else {
                 tx = clamp((p1.x + p2.x) * 0.5, -6.5, 6.5);
                 ty = 2.1 + Math.max(p1.y, p2.y) * 0.28;
                 tz = clamp(8.2 + Math.abs(p1.x - p2.x) * 0.42, 8.6, 13.8);
-                if (camera.aspect < 1.3) tz *= 1.22;
+                if (aspect < 1.3) tz *= 1.22;
                 lx = tx;
                 ly = 1.3 + Math.max(p1.y, p2.y) * 0.25;
             }
@@ -2617,13 +2582,22 @@
         let sx = 0, sy = 0;
         if (shakeTime > 0) {
             shakeTime = Math.max(0, shakeTime - dt);
-            sx = (Math.random() - 0.5) * shakeIntensity;
-            sy = (Math.random() - 0.5) * shakeIntensity;
+            sx = (Math.random() - 0.5) * shakeIntensity * 34;
+            sy = (Math.random() - 0.5) * shakeIntensity * 34;
             if (shakeTime <= 0) shakeIntensity = 0;
         }
 
-        camera.position.set(camPos.x + sx, camPos.y + sy, camPos.z);
-        camera.lookAt(camLook.x, camLook.y, 0);
+        // Project world units cleanly to 2D Canvas pixels
+        const visibleWorldWidth = camPos.z * 1.48;
+        const ppuByW = viewW / Math.max(6, visibleWorldWidth);
+        const ppuByH = (viewH * 0.62) / 3.8;
+        cam2d.w = viewW;
+        cam2d.h = viewH;
+        cam2d.x = camPos.x;
+        cam2d.ppu = Math.min(ppuByW, ppuByH);
+        cam2d.groundY = viewH * (viewH < 460 ? 0.84 : 0.80);
+        cam2d.sx = sx;
+        cam2d.sy = sy;
     }
 
     function updateHud() {
@@ -2843,14 +2817,17 @@
                 ' border-2 border-white/15 hover:border-white/50 shadow-lg transition active:scale-[0.98] overflow-hidden';
 
             btn.innerHTML =
-                '<div class="flex items-start justify-between gap-1">' +
-                    '<div>' +
-                        '<div class="arcade-font text-base sm:text-lg font-bold text-white leading-tight">' + f.name + (isChamp ? ' 🏆' : '') + '</div>' +
-                        '<div class="text-[11px] font-semibold text-white/80">' + f.title + '</div>' +
+                '<div class="flex items-center justify-between gap-2">' +
+                    '<div class="min-w-0 z-10">' +
+                        '<div class="flex items-center gap-1">' +
+                            '<div class="arcade-font text-base sm:text-lg font-bold text-white leading-tight truncate">' + f.name + (isChamp ? ' 🏆' : '') + '</div>' +
+                            '<div class="cursor-badges flex gap-1"></div>' +
+                        '</div>' +
+                        '<div class="text-[11px] font-semibold text-white/85 truncate">' + f.title + '</div>' +
+                        '<div class="mt-2 text-[10px] sm:text-[11px] font-bold bg-slate-950/65 text-amber-200 px-2 py-0.5 rounded-lg inline-block">⚡ ' + (f.special ? f.special.name : 'Super') + '</div>' +
                     '</div>' +
-                    '<div class="cursor-badges flex gap-1"></div>' +
-                '</div>' +
-                '<div class="mt-2 text-[10px] sm:text-[11px] font-bold bg-slate-950/55 text-amber-200 px-2 py-0.5 rounded-lg inline-block">⚡ ' + (f.special ? f.special.name : 'Super') + '</div>';
+                    '<img src="assets/fighter_' + f.id + '.png" alt="' + f.name + '" class="w-16 h-20 sm:w-20 sm:h-24 object-contain object-top shrink-0 drop-shadow-[0_4px_10px_rgba(0,0,0,0.75)] pointer-events-none select-none">' +
+                '</div>';
 
             btn.addEventListener('click', function () {
                 audio().unlock();
@@ -3647,8 +3624,23 @@
         }
 
         updateCamera(dt);
-        if (renderer && scene && camera) {
-            renderer.render(scene, camera);
+        if (ctx2d) {
+            ctx2d.clearRect(0, 0, cam2d.w, cam2d.h);
+            if (aMod && typeof aMod.renderBackground === 'function') {
+                aMod.renderBackground(ctx2d, cam2d);
+            }
+            // Painter's order: draw attacking fighter on top
+            const p1Attacking = combat && combat.p1 && combat.p1.attack;
+            if (p1Attacking) {
+                if (p2Visual && typeof p2Visual.draw === 'function') p2Visual.draw(ctx2d, cam2d, timeSec);
+                if (p1Visual && typeof p1Visual.draw === 'function') p1Visual.draw(ctx2d, cam2d, timeSec);
+            } else {
+                if (p1Visual && typeof p1Visual.draw === 'function') p1Visual.draw(ctx2d, cam2d, timeSec);
+                if (p2Visual && typeof p2Visual.draw === 'function') p2Visual.draw(ctx2d, cam2d, timeSec);
+            }
+            if (aMod && typeof aMod.renderForegroundAndVfx === 'function') {
+                aMod.renderForegroundAndVfx(ctx2d, cam2d);
+            }
         }
     }
 
@@ -3659,7 +3651,7 @@
         cacheDom();
         loadSave();
         audio().setMuted(!!saveData.muted);
-        initThree();
+        initCanvas2D();
         setupTouchControls();
         bindUIEvents();
         showMenu();
