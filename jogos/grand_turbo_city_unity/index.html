@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+    <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, user-scalable=no, shrink-to-fit=yes">
+    <title>Grand Turbo City — Edição Realista 3D (Unity)</title>
+    <link rel="shortcut icon" href="TemplateData/favicon.ico">
+    <style>
+      html, body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #070b14;
+        color: #f4f6fa;
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      }
+      #top-bar {
+        position: fixed;
+        top: 8px;
+        left: 10px;
+        z-index: 20;
+        display: flex;
+        gap: 6px;
+      }
+      .pill-btn {
+        background: rgba(15, 21, 33, 0.88);
+        color: #f4f6fa;
+        border: 1px solid rgba(245, 166, 35, 0.55);
+        border-radius: 999px;
+        padding: 5px 12px;
+        font-size: 12px;
+        font-weight: 700;
+        text-decoration: none;
+        cursor: pointer;
+        backdrop-filter: blur(6px);
+      }
+      .pill-btn:hover { background: rgba(245, 166, 35, 0.25); }
+      #unity-fullscreen-container {
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        height: 100vh;
+        background: #070b14;
+      }
+      #unity-canvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+        background: #070b14;
+      }
+      #unity-loading-container {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        background: radial-gradient(circle at 50% 40%, #1c2438 0%, #070b14 75%);
+        z-index: 10;
+      }
+      #loading-title {
+        font-size: 28px;
+        font-weight: 800;
+        letter-spacing: 1.5px;
+        color: #f5a623;
+        text-transform: uppercase;
+      }
+      #loading-sub {
+        font-size: 13px;
+        color: #9ba7bc;
+      }
+      #unity-progress-bar-empty {
+        width: min(360px, 78vw);
+        height: 14px;
+        border-radius: 999px;
+        background: #1b2538;
+        border: 1px solid #334463;
+        overflow: hidden;
+      }
+      #unity-progress-bar-full {
+        width: 0%;
+        height: 100%;
+        background: linear-gradient(90deg, #f5a623, #22d3ee);
+        transition: width 0.15s ease;
+      }
+      #unity-warning {
+        position: fixed;
+        top: 52px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 30;
+        max-width: 90vw;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="top-bar">
+      <a class="pill-btn" href="../../index.html">&larr; Catálogo</a>
+      <button id="unity-fullscreen-button" class="pill-btn" type="button">Ecrã Inteiro</button>
+    </div>
+
+    <div id="unity-fullscreen-container">
+      <canvas id="unity-canvas" tabindex="-1"></canvas>
+      <div id="unity-loading-container">
+        <div id="loading-title">Grand Turbo City</div>
+        <div id="loading-sub">A carregar Costa Dourada 3D (Unity URP)...</div>
+        <div id="unity-progress-bar-empty">
+          <div id="unity-progress-bar-full"></div>
+        </div>
+      </div>
+    </div>
+    <div id="unity-warning"></div>
+
+    <script>
+      const canvas = document.querySelector("#unity-canvas");
+      const loadingContainer = document.querySelector("#unity-loading-container");
+      const progressBarFull = document.querySelector("#unity-progress-bar-full");
+      const warningBanner = document.querySelector("#unity-warning");
+
+      function unityShowBanner(msg, type) {
+        const div = document.createElement("div");
+        div.textContent = msg;
+        div.style.padding = "8px 14px";
+        div.style.borderRadius = "8px";
+        div.style.marginBottom = "6px";
+        div.style.fontSize = "13px";
+        div.style.background = type === "error" ? "#dc2626" : "#d97706";
+        warningBanner.appendChild(div);
+        if (type !== "error") {
+          setTimeout(() => div.remove(), 5000);
+        }
+      }
+
+      const buildUrl = "Build";
+      const config = {
+        arguments: [],
+        dataUrl: buildUrl + "/grand_turbo_city_unity.data.unityweb",
+        frameworkUrl: buildUrl + "/grand_turbo_city_unity.framework.js.unityweb",
+        codeUrl: buildUrl + "/grand_turbo_city_unity.wasm.unityweb",
+        streamingAssetsUrl: "StreamingAssets",
+        fullscreenElementID: "unity-fullscreen-container",
+        companyName: "EstudioVicente",
+        productName: "GrandTurboCity",
+        productVersion: "1.0.0",
+        showBanner: unityShowBanner
+      };
+
+      if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {
+        config.devicePixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
+      }
+
+      const script = document.createElement("script");
+      script.src = buildUrl + "/grand_turbo_city_unity.loader.js";
+      script.onload = () => {
+        createUnityInstance(canvas, config, (progress) => {
+          progressBarFull.style.width = (100 * progress) + "%";
+        }).then((unityInstance) => {
+          loadingContainer.style.display = "none";
+          document.querySelector("#unity-fullscreen-button").onclick = () => {
+            unityInstance.SetFullscreen(1);
+          };
+        }).catch((message) => {
+          unityShowBanner("Erro ao iniciar Unity WebGL: " + message, "error");
+        });
+      };
+      document.body.appendChild(script);
+    </script>
+  </body>
+</html>
